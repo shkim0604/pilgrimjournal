@@ -101,6 +101,8 @@ final class AppModel: ObservableObject {
     /// (e.g. a kind created on another device whose catalog has not arrived).
     @Published var unknownKinds: [JournalKind] = []
     @Published var isPresentingKindManagement = false
+    /// The kind whose editor 유형 편집 opens on; taken (cleared) by the sheet.
+    @Published var kindManagementEditTarget: JournalKind?
 
     var selectedEntry: JournalEntryRecord? {
         guard let selectedEntryID else { return nil }
@@ -195,6 +197,10 @@ final class AppModel: ObservableObject {
     let notebookDefaults: UserDefaults
     let notebookCloudStore: NSUbiquitousKeyValueStore?
     var deletedNotebookNames: [String]
+    /// When the user last arranged the notebook list by hand. While nil the
+    /// list stays sorted by name; once set, `notebooks` keeps its stored
+    /// order and new names go at the end.
+    var notebookOrderUpdatedAt: Date?
     var dayOneTask: Task<Void, Never>?
     /// Constructed once rather than per-call — `AttachmentFileStore.init`
     /// touches the filesystem (`createDirectory`), and this is read from
@@ -205,11 +211,12 @@ final class AppModel: ObservableObject {
 
     static let notebookDefaultsKey = "journal-notebooks"
     static let deletedNotebookDefaultsKey = "journal-deleted-notebooks"
+    static let notebookOrderUpdatedAtKey = "journal-notebooks-order-updated-at"
     /// Every key the journal writes to the iCloud key-value store, which account deletion
     /// clears.
     static let cloudKeyValueKeys = [
-        notebookDefaultsKey, deletedNotebookDefaultsKey, KindCatalogStore.key,
-        PrayerTemplateStore.key, GroupPrayerLinkStore.key,
+        notebookDefaultsKey, deletedNotebookDefaultsKey, notebookOrderUpdatedAtKey,
+        KindCatalogStore.key, PrayerTemplateStore.key, GroupPrayerLinkStore.key,
     ]
 
     init(
@@ -251,11 +258,19 @@ final class AppModel: ObservableObject {
             ) as? [String] ?? []
         )
         deletedNotebookNames = initialDeletedNotebookNames
-        notebooks = Self.mergedNotebookNames(
-            notebookDefaults.stringArray(forKey: Self.notebookDefaultsKey) ?? [],
-            notebookCloudStore?.array(forKey: Self.notebookDefaultsKey)
-                as? [String] ?? []
-        ).filter {
+        let initialOrder = Self.mergedNotebookOrder(
+            local: notebookDefaults.stringArray(forKey: Self.notebookDefaultsKey) ?? [],
+            localUpdatedAt: Self.storedDate(
+                notebookDefaults.object(forKey: Self.notebookOrderUpdatedAtKey)
+            ),
+            cloud: notebookCloudStore?.array(forKey: Self.notebookDefaultsKey)
+                as? [String] ?? [],
+            cloudUpdatedAt: Self.storedDate(
+                notebookCloudStore?.object(forKey: Self.notebookOrderUpdatedAtKey)
+            )
+        )
+        notebookOrderUpdatedAt = initialOrder.updatedAt
+        notebooks = initialOrder.names.filter {
             !Self.containsNotebook($0, in: initialDeletedNotebookNames)
         }
         syncState = cloudAccountMonitor == nil ? .localOnly : .pending

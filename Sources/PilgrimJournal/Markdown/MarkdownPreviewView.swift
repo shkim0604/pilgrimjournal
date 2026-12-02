@@ -222,13 +222,14 @@ struct MarkdownPreviewView: View {
         return AttributedString(source)
     }
 
+    /// One step below the editor's scale: the entry title above is
+    /// `.largeTitle`, and a body `#` must not compete with it.
     private func headingFont(level: Int) -> Font {
         switch level {
-        case 1: .largeTitle.bold()
-        case 2: .title.bold()
-        case 3: .title2.bold()
-        case 4: .title3.bold()
-        case 5: .headline
+        case 1: .title.bold()
+        case 2: .title2.bold()
+        case 3: .title3.bold()
+        case 4: .headline
         default: .subheadline.bold()
         }
     }

@@ -7,15 +7,19 @@ import AppKit
 
 struct EntryRow: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let entry: JournalEntryRecord
 
+    /// 전체 기록, a notebook or a search mixes kinds; a kind's own list
+    /// already names it in the title.
+    private var showsKind: Bool { model.selectedKind == nil }
+
     var body: some View {
+        let definition = model.kindDefinition(for: entry.kind)
+        let isAccessibilitySize = dynamicTypeSize.isAccessibilitySize
         HStack(spacing: JournalTheme.Spacing.medium) {
             RoundedRectangle(cornerRadius: 1.5)
-                .fill(
-                    JournalTheme.categoryColor(
-                        for: model.kindDefinition(for: entry.kind))
-                )
+                .fill(JournalTheme.categoryColor(for: definition))
                 .frame(width: 3)
                 .accessibilityHidden(true)
 
@@ -25,12 +29,14 @@ struct EntryRow: View {
                         EntryListSummaryFormatter.title(
                             explicitTitle: entry.title,
                             body: entry.body,
-                            fallback: model.kindDefinition(for: entry.kind).displayName
+                            fallback: definition.displayName
                         )
                     )
                     .font(.headline)
                     .foregroundStyle(JournalTheme.ink)
-                    .lineLimit(1)
+                    .lineLimit(isAccessibilitySize ? 3 : 1)
+                    // Without it a List row sizes the title to one line and truncates.
+                    .fixedSize(horizontal: false, vertical: true)
                     Spacer(minLength: 4)
                     if entry.isPinned {
                         Image(systemName: "pin.fill")
@@ -52,27 +58,50 @@ struct EntryRow: View {
                         .foregroundStyle(JournalTheme.inkSecondary)
                 }
 
-                HStack(spacing: JournalTheme.Spacing.small) {
+                // Stacked at accessibility sizes, where one line truncates every part.
+                let metaLayout =
+                    isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                    : AnyLayout(HStackLayout(spacing: JournalTheme.Spacing.small))
+                metaLayout {
+                    if showsKind {
+                        Label {
+                            Text(definition.displayName)
+                        } icon: {
+                            Image(
+                                systemName: KindIconCatalog.displaySymbol(for: definition.iconToken)
+                            )
+                            .foregroundStyle(JournalTheme.categoryColor(for: definition))
+                        }
+                        metaSeparator(hidden: isAccessibilitySize)
+                    }
                     Text(entry.occurredAt, style: .date)
                     if entry.kind.builtIn == .prayer,
                         let counts = entry.details.prayerTopicCounts
                     {
-                        Text("•")
-                            .accessibilityHidden(true)
+                        metaSeparator(hidden: isAccessibilitySize)
                         Text("응답 \(counts.answered) · 기도중 \(counts.ongoing)")
                     }
                     if let notebook = entry.notebookName {
-                        Text("•")
-                            .accessibilityHidden(true)
+                        metaSeparator(hidden: isAccessibilitySize)
                         Label(NotebookDisplayName.displayName(notebook), systemImage: "book.closed")
                     }
                 }
                 .font(.caption)
                 .foregroundStyle(JournalTheme.inkSecondary)
+                .lineLimit(1)
             }
         }
         .padding(.vertical, JournalTheme.Spacing.small)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func metaSeparator(hidden: Bool) -> some View {
+        if !hidden {
+            Text("•")
+                .accessibilityHidden(true)
+        }
     }
 }
 

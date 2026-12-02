@@ -21,17 +21,7 @@ struct EntryDetailView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                ViewThatFits(in: .horizontal) {
-                    HStack {
-                        kindBadge
-                        Spacer(minLength: JournalTheme.Spacing.regular)
-                        detailActions
-                    }
-                    VStack(alignment: .leading, spacing: JournalTheme.Spacing.small) {
-                        kindBadge
-                        detailActions
-                    }
-                }
+                kindBadge
                 if let notebook = entry.notebookName {
                     Label(NotebookDisplayName.displayName(notebook), systemImage: "book.closed")
                         .font(.callout)
@@ -64,9 +54,43 @@ struct EntryDetailView: View {
             }
             .frame(maxWidth: 720, alignment: .leading)
             .padding(24)
-            .background(JournalTheme.paper)
+            .frame(maxWidth: .infinity)
         }
-        .background(JournalTheme.canvas)
+        // The page is paper to the screen edge, not a sheet that stops mid-screen.
+        .background(JournalTheme.paper)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("편집") {
+                    model.beginEditing(entry)
+                }
+            }
+            ToolbarItem(placement: .secondaryAction) {
+                Button {
+                    isPresentingHistory = true
+                } label: {
+                    Label("수정 이력", systemImage: "clock.arrow.circlepath")
+                }
+            }
+            if entry.offersPrayerRequestSharing {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        isPresentingPrayerRequestShare = true
+                    } label: {
+                        Label("기도제목 나누기", systemImage: "hands.and.sparkles")
+                    }
+                }
+            }
+            // Book report (reading note) or testimony, filled from this entry.
+            if model.groups != nil, entry.offersGroupPosting {
+                ToolbarItem(placement: .secondaryAction) {
+                    Button {
+                        groupPostRequest = GroupPostRequest(draft: model.groupPostDraft(for: entry))
+                    } label: {
+                        Label("그룹에 올리기", systemImage: "person.3")
+                    }
+                }
+            }
+        }
         .sheet(isPresented: $isPresentingHistory) {
             RevisionHistoryView(entry: entry)
         }
@@ -89,28 +113,6 @@ struct EntryDetailView: View {
                 in: Capsule()
             )
             .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var detailActions: some View {
-        HStack(spacing: JournalTheme.Spacing.regular) {
-            Button("편집") {
-                model.beginEditing(entry)
-            }
-            Button("이력") {
-                isPresentingHistory = true
-            }
-            if entry.offersPrayerRequestSharing {
-                Button("기도제목 나누기") {
-                    isPresentingPrayerRequestShare = true
-                }
-            }
-            // Book report (reading note) or testimony, filled from this entry.
-            if model.groups != nil, entry.offersGroupPosting {
-                Button("그룹에 올리기") {
-                    groupPostRequest = GroupPostRequest(draft: model.groupPostDraft(for: entry))
-                }
-            }
-        }
     }
 
     @ViewBuilder

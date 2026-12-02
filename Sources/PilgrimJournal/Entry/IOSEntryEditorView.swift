@@ -18,18 +18,18 @@ import UIKit
 /// so switching can never re-create it mid-typing and drop keystrokes (see
 /// the editor input section of docs/known-issues.md).
 struct EntryEditorFocusLayout: Equatable {
-    /// 완료 and the save status pill.
+    /// 완료 (the save status lives in the metadata caption).
     var showsNavigationBar: Bool
     /// Metadata chips, tags, attachments and footer.
     var showsEntryDetails: Bool
     /// The kind-specific block above the body. A prayer note keeps its
     /// 기도제목 checklist even in focus mode — the checklist IS the writing.
     var showsTypeSpecificFields: Bool
-    /// The body editor's Markdown menu row and its slash-command hint.
+    /// The body editor's 서식 menu row.
     var showsMarkdownChrome: Bool
     /// The corner button that leaves focus mode while the keyboard is down.
     var showsExitButton: Bool
-    /// A failed save must stay visible once the status pill is hidden.
+    /// A failed save must stay visible once the metadata caption is hidden.
     var showsSaveFailure: Bool
 
     init(isFocusMode: Bool, saveState: EditorSaveState, isPrayerNote: Bool = false) {
@@ -82,6 +82,9 @@ struct EntryEditorView: View {
     @State private var photoRequest: AttachmentPhotoSource?
     /// The keyboard bar's 📷 asks 사진 보관함 or 촬영 first.
     @State private var isChoosingPhotoSource = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Grows with the icon inside, which outgrew a fixed 34pt circle at accessibility sizes.
+    @ScaledMetric(relativeTo: .body) private var metadataToggleSize: CGFloat = 34
 
     private var focusLayout: EntryEditorFocusLayout {
         EntryEditorFocusLayout(
@@ -118,7 +121,14 @@ struct EntryEditorView: View {
                     // text view, caret and in-flight input survive a toggle.
                     VStack(alignment: .leading, spacing: JournalTheme.Spacing.regular) {
                         if focusLayout.showsEntryDetails {
-                            mobileMetadataBar
+                            VStack(alignment: .leading, spacing: JournalTheme.Spacing.small) {
+                                mobileMetadataBar
+                                SaveStatusCaption(
+                                    state: saveState,
+                                    lastSavedAt: lastSavedAt,
+                                    retry: { _ = performAutosave() }
+                                )
+                            }
                         }
 
                         TextField("제목", text: $draft.title, axis: .vertical)
@@ -174,6 +184,10 @@ struct EntryEditorView: View {
                         }
                     }
                     .padding(JournalTheme.Spacing.large)
+                    // Pinned to the screen width: at the largest accessibility
+                    // sizes one child outgrew it and the whole page was centred
+                    // off both edges.
+                    .containerRelativeFrame(.horizontal, alignment: .topLeading)
                     .background(JournalTheme.paper)
                 }
                 .safeAreaInset(edge: .top, spacing: 0) {
@@ -189,14 +203,11 @@ struct EntryEditorView: View {
                 for: .navigationBar
             )
             .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
+                ToolbarItem(placement: .confirmationAction) {
                     Button("완료") {
                         autosaveTask?.cancel()
                         if performAutosave() { dismiss() }
                     }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    StatusPill(state: saveState)
                 }
                 // For the SwiftUI fields (title, type fields, tags). The body's
                 // UIKit text view never gets this; it shows the same items in
@@ -277,58 +288,75 @@ struct EntryEditorView: View {
     }
 
     private var mobileMetadataBar: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: JournalTheme.Spacing.small) {
-                Button {
-                    isShowingMetadata = true
-                } label: {
-                    MetadataChip {
-                        Label(
-                            model.kindDefinition(for: draft.kind).displayName,
-                            systemImage: "slider.horizontal.3"
-                        )
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                // In the scrolling row only the kind chip fits at these sizes;
+                // the date, star and pin slid off with no cue.
+                VStack(alignment: .leading, spacing: JournalTheme.Spacing.small) {
+                    metadataChips
+                }
+            } else {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: JournalTheme.Spacing.small) {
+                        metadataChips
                     }
                 }
-                .buttonStyle(.plain)
-                .accessibilityHint("기록 유형, 노트북과 날짜를 편집합니다.")
-
-                if let notebookName = draft.notebookName {
-                    MetadataChip {
-                        Label(
-                            NotebookDisplayName.displayName(notebookName),
-                            systemImage: "book.closed")
-                    }
-                }
-
-                MetadataChip {
-                    Label(
-                        draft.occurredAt.formatted(date: .abbreviated, time: .omitted),
-                        systemImage: "calendar"
-                    )
-                }
-                Button {
-                    draft.isStarred.toggle()
-                } label: {
-                    Image(systemName: draft.isStarred ? "star.fill" : "star")
-                        .foregroundStyle(
-                            draft.isStarred
-                                ? JournalTheme.accentWarm
-                                : JournalTheme.inkSecondary
-                        )
-                        .frame(width: 34, height: 34)
-                        .background(JournalTheme.surfaceMuted, in: Circle())
-                }
-                .accessibilityLabel(draft.isStarred ? "즐겨찾기 해제" : "즐겨찾기")
-                Button {
-                    draft.isPinned.toggle()
-                } label: {
-                    Image(systemName: draft.isPinned ? "pin.fill" : "pin")
-                        .foregroundStyle(JournalTheme.inkSecondary)
-                        .frame(width: 34, height: 34)
-                        .background(JournalTheme.surfaceMuted, in: Circle())
-                }
-                .accessibilityLabel(draft.isPinned ? "고정 해제" : "고정")
             }
+        }
+    }
+
+    @ViewBuilder
+    private var metadataChips: some View {
+        Button {
+            isShowingMetadata = true
+        } label: {
+            MetadataChip {
+                Label(
+                    model.kindDefinition(for: draft.kind).displayName,
+                    systemImage: "slider.horizontal.3"
+                )
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("기록 유형, 노트북과 날짜를 편집합니다.")
+
+        if let notebookName = draft.notebookName {
+            MetadataChip {
+                Label(
+                    NotebookDisplayName.displayName(notebookName),
+                    systemImage: "book.closed")
+            }
+        }
+
+        MetadataChip {
+            Label(
+                draft.occurredAt.formatted(date: .abbreviated, time: .omitted),
+                systemImage: "calendar"
+            )
+        }
+        HStack(spacing: JournalTheme.Spacing.small) {
+            Button {
+                draft.isStarred.toggle()
+            } label: {
+                Image(systemName: draft.isStarred ? "star.fill" : "star")
+                    .foregroundStyle(
+                        draft.isStarred
+                            ? JournalTheme.accentWarm
+                            : JournalTheme.inkSecondary
+                    )
+                    .frame(width: metadataToggleSize, height: metadataToggleSize)
+                    .background(JournalTheme.surfaceMuted, in: Circle())
+            }
+            .accessibilityLabel(draft.isStarred ? "즐겨찾기 해제" : "즐겨찾기")
+            Button {
+                draft.isPinned.toggle()
+            } label: {
+                Image(systemName: draft.isPinned ? "pin.fill" : "pin")
+                    .foregroundStyle(JournalTheme.inkSecondary)
+                    .frame(width: metadataToggleSize, height: metadataToggleSize)
+                    .background(JournalTheme.surfaceMuted, in: Circle())
+            }
+            .accessibilityLabel(draft.isPinned ? "고정 해제" : "고정")
         }
     }
 
@@ -407,16 +435,7 @@ struct EntryEditorView: View {
     private var mobileFooter: some View {
         HStack {
             Label("\(bodyCharacterCount)자", systemImage: "character.cursor.ibeam")
-            if let lastSavedAt {
-                Label(
-                    lastSavedAt.formatted(date: .omitted, time: .shortened),
-                    systemImage: "clock"
-                )
-            }
             Spacer()
-            if case .failed = saveState {
-                Button("다시 저장") { _ = performAutosave() }
-            }
         }
         .font(.caption)
         .foregroundStyle(JournalTheme.inkSecondary)
@@ -427,9 +446,7 @@ struct EntryEditorView: View {
     private var focusModeBar: some View {
         HStack(spacing: JournalTheme.Spacing.small) {
             if focusLayout.showsSaveFailure {
-                StatusPill(state: saveState)
-                Button("다시 저장") { _ = performAutosave() }
-                    .font(.caption.weight(.semibold))
+                SaveStatusCaption(state: saveState, retry: { _ = performAutosave() })
             }
             Spacer()
             Button {
@@ -521,19 +538,12 @@ struct EntryEditorView: View {
             PrayerTopicChecklistEditor(
                 topics: prayerTopicsBinding, categories: prayerCategoriesBinding)
         case .bibleStudy?:
-            TextField(
-                "성경 구절",
-                text: optionalBinding(\.scriptureReference)
-            )
-            .journalMetadataField()
+            LabeledMetadataField(label: "성경 구절", text: optionalBinding(\.scriptureReference))
         case .reading?:
-            TextField("책 제목", text: optionalBinding(\.bookTitle))
-                .journalMetadataField()
-            TextField("저자", text: optionalBinding(\.bookAuthor))
-                .journalMetadataField()
+            LabeledMetadataField(label: "책 제목", text: optionalBinding(\.bookTitle))
+            LabeledMetadataField(label: "저자", text: optionalBinding(\.bookAuthor))
         case .diary?:
-            TextField("기분", text: optionalBinding(\.mood))
-                .journalMetadataField()
+            LabeledMetadataField(label: "기분", text: optionalBinding(\.mood))
         case .memo?:
             EmptyView()
         default:

@@ -83,8 +83,8 @@ struct MarkdownBodyEditor: View {
     /// CloudKit download finishes). Lets the editor retry attachments it
     /// previously failed to load, without needing to reopen the entry.
     var attachmentRevision = 0
-    /// The Markdown menu row and the slash-command hint. Focus mode hides these
-    /// while keeping the text editor mounted.
+    /// The 서식 menu row. Focus mode hides it while keeping the text editor
+    /// mounted; the empty-body placeholder stays in both layouts.
     var showsChrome = true
     /// iPhone only: see `MarkdownImageInserter`.
     var imageInserter: MarkdownImageInserter?
@@ -110,7 +110,20 @@ struct MarkdownBodyEditor: View {
                     maxHeight: .infinity,
                     alignment: .topLeading
                 )
-                .accessibilityLabel("Markdown 본문")
+                // A sibling overlay only: the text view and its input handling
+                // are untouched, and taps pass through to it.
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text("본문을 쓰세요. ‘/’를 입력하면 제목, 목록, 체크리스트 등을 넣을 수 있습니다.")
+                            .font(.system(size: Self.bodyPointSize * editorTextScale))
+                            .foregroundStyle(JournalTheme.inkSecondary)
+                            .padding(.top, 8)
+                            .padding(.leading, Self.placeholderLeading)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+                .accessibilityLabel("본문")
 
             Color.clear
                 .frame(width: 0, height: 0)
@@ -131,14 +144,22 @@ struct MarkdownBodyEditor: View {
             if let query = MarkdownCommandProcessor.trailingSlashQuery(in: text) {
                 commandPalette(query: query)
             }
-
-            if showsChrome {
-                Text("/ 입력으로 제목, 목록, 체크리스트, 인용, 코드와 날짜 삽입")
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
-            }
         }
     }
+
+    /// Where the text view's first glyph sits: its container inset plus the
+    /// default 5pt line fragment padding.
+    #if os(iOS)
+    private static let placeholderLeading: CGFloat = 5
+    private static var bodyPointSize: CGFloat {
+        UIFont.preferredFont(forTextStyle: .body).pointSize
+    }
+    #else
+    private static let placeholderLeading: CGFloat = 7
+    private static var bodyPointSize: CGFloat {
+        NSFont.preferredFont(forTextStyle: .body).pointSize
+    }
+    #endif
 
     private var markdownMenuRow: some View {
         HStack(spacing: 10) {
@@ -170,7 +191,7 @@ struct MarkdownBodyEditor: View {
                     }
                 }
             } label: {
-                Label("Markdown", systemImage: "textformat")
+                Label("서식", systemImage: "textformat")
             }
             .menuStyle(.borderlessButton)
             .fixedSize()

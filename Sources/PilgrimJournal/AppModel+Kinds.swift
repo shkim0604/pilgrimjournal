@@ -23,7 +23,9 @@ extension AppModel {
         sharedKindDefinition(for: kind) ?? kindCatalog.definition(for: kind)
     }
 
-    func openKindManagement() {
+    /// Opens 유형 편집; with `editing`, straight on that kind's editor.
+    func openKindManagement(editing kind: JournalKind? = nil) {
+        kindManagementEditTarget = kind
         isPresentingKindManagement = true
     }
 
@@ -189,7 +191,7 @@ extension AppModel {
 
     /// Tells an editor showing a moved entry to reload it, records the local
     /// change for sync, and updates the search index.
-    private func applyMovedEntries(_ moved: [JournalEntryRecord]) throws {
+    func applyMovedEntries(_ moved: [JournalEntryRecord]) throws {
         guard !moved.isEmpty else { return }
         editorReloadRequest = EditorReloadRequest(entryIDs: Set(moved.map(\.id)))
         markLocalMutation()

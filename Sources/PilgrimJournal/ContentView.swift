@@ -8,11 +8,17 @@ import AppKit
 struct ContentView: View {
     @EnvironmentObject private var model: AppModel
     @State private var preferredCompactColumn: NavigationSplitViewColumn
+    /// iPhone opens on 전체 기록, but the split view starts on the sidebar and
+    /// moves there once shown: created directly on `.content`, iOS 26 lays
+    /// the timeline's large title out collapsed and shows no title at all.
+    @State private var opensTimelineOnLaunch: Bool
     @State private var columnVisibility = NavigationSplitViewVisibility.all
     @State private var isFocusMode = false
     @State private var isConfirmingBatchTrash = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     #if os(iOS)
     @State private var editMode = EditMode.inactive
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     #endif
 
     init() {
@@ -21,14 +27,14 @@ struct ContentView: View {
             "PILGRIM_VISUAL_TEST_SCREEN"
         ]
         let initialColumn: NavigationSplitViewColumn =
-            switch visualScreen {
-            case "timeline", "search-empty": .content
-            case "detail": .detail
-            default: .sidebar
-            }
+            visualScreen == "detail" ? .detail : .sidebar
         _preferredCompactColumn = State(initialValue: initialColumn)
+        _opensTimelineOnLaunch = State(
+            initialValue: visualScreen != "detail" && visualScreen != "sidebar-long"
+        )
         #else
         _preferredCompactColumn = State(initialValue: .sidebar)
+        _opensTimelineOnLaunch = State(initialValue: true)
         #endif
     }
 
@@ -77,7 +83,7 @@ struct ContentView: View {
                 } else if model.selectedEntryIDs.count > 1 {
                     JournalEmptyState(
                         title: String(
-                            localized: "\(model.selectedEntryIDs.count)개의 노트를 선택했습니다"
+                            localized: "\(model.selectedEntryIDs.count)개의 기록을 선택했습니다"
                         ),
                         description: String(
                             localized:
@@ -161,7 +167,7 @@ struct ContentView: View {
         .modifier(SharedSpacesContentModifier())
         #endif
         .sheet(isPresented: $model.isPresentingKindManagement) {
-            KindManagementSheet()
+            KindManagementSheet(editing: model.kindManagementEditTarget)
         }
         // Opens tapped group notifications (after the app lock), starts the session's
         // notification registrar and hosts the Daily Report sheet. Inert while groups are off.
@@ -173,6 +179,12 @@ struct ContentView: View {
         // it would otherwise come back on the sidebar instead of settings.
         .onAppear {
             if model.isPresentingSettings { preferredCompactColumn = .detail }
+        }
+        // After the first frame, never in `init`: see `opensTimelineOnLaunch`.
+        .task {
+            guard opensTimelineOnLaunch else { return }
+            opensTimelineOnLaunch = false
+            if preferredCompactColumn == .sidebar { preferredCompactColumn = .content }
         }
         #endif
         #if os(macOS)
@@ -232,7 +244,7 @@ struct ContentView: View {
             BatchOrganizerView()
         }
         .alert(
-            "선택한 노트를 삭제할까요?",
+            "선택한 기록을 삭제할까요?",
             isPresented: $isConfirmingBatchTrash
         ) {
             Button("취소", role: .cancel) {}
@@ -245,7 +257,7 @@ struct ContentView: View {
             }
         } message: {
             Text(
-                "선택한 \(model.selectedEntryIDs.count)개의 노트를 휴지통으로 이동합니다."
+                "선택한 \(model.selectedEntryIDs.count)개의 기록을 휴지통으로 이동합니다."
             )
         }
         #if os(macOS)
@@ -295,6 +307,8 @@ struct ContentView: View {
                 List(model.entries, selection: $model.selectedEntryIDs) { entry in
                     EntryRow(entry: entry)
                         .tag(entry.id)
+                        .journalRowBackground(
+                            isSelected: model.selectedEntryIDs.contains(entry.id))
                 }
                 #if os(macOS)
                 .onDeleteCommand {
@@ -337,7 +351,7 @@ struct ContentView: View {
                 if model.prayerScope == .ongoing && model.ongoingPrayerItems.isEmpty {
                     JournalEmptyState(
                         title: String(localized: "기도 중인 기도제목이 없습니다"),
-                        description: String(localized: "노트 탭에서 노트를 열어 기도제목을 추가해 보세요."),
+                        description: String(localized: "기록 탭에서 기록을 열어 기도제목을 추가해 보세요."),
                         systemImage: "heart"
                     ) {}
                 } else if model.prayerScope == .answered && model.answeredPrayerSections.isEmpty {
@@ -360,12 +374,13 @@ struct ContentView: View {
                 }
             } else if model.entries.isEmpty && !model.isBatchSelecting {
                 JournalEmptyState(
-                    title: String(localized: "아직 노트가 없습니다"),
-                    description: String(localized: "위의 ‘새 노트’를 눌러 바로 작성하세요."),
+                    title: String(localized: "아직 기록이 없습니다"),
+                    description: String(localized: "첫 기록을 시작해 보세요."),
                     systemImage: "square.and.pencil"
-                ) {}
-                // The list still owns the 새 노트 button underneath.
-                .allowsHitTesting(false)
+                ) {
+                    Button("새 기록") { model.beginNewEntry() }
+                        .buttonStyle(.borderedProminent)
+                }
             }
         }
         .scrollContentBackground(.hidden)
@@ -374,6 +389,13 @@ struct ContentView: View {
         .onSubmit(of: .search) { model.refresh() }
         .onChange(of: model.searchText) { _, _ in model.refresh() }
         .navigationTitle(listTitle)
+        #if os(iOS)
+        // Same as the sidebar: at accessibility sizes the large title runs
+        // into the list's first section header.
+        .navigationBarTitleDisplayMode(
+            dynamicTypeSize.isAccessibilitySize ? .inline : .large
+        )
+        #endif
         .toolbar {
             if model.isBatchSelecting {
                 Button("정리 \(model.selectedEntryIDs.count)") {
@@ -421,7 +443,7 @@ struct ContentView: View {
             Button {
                 model.beginNewEntry()
             } label: {
-                Label("새 노트", systemImage: "square.and.pencil")
+                Label("새 기록", systemImage: "square.and.pencil")
             }
             #if os(macOS)
             Button {
@@ -448,7 +470,7 @@ struct ContentView: View {
 
     private var prayerScopePicker: some View {
         Picker("보기", selection: prayerScopeSelection) {
-            Text("노트").tag(PrayerScope.notes)
+            Text("기록").tag(PrayerScope.notes)
             Text("기도중").tag(PrayerScope.ongoing)
             Text("응답").tag(PrayerScope.answered)
         }
@@ -499,11 +521,14 @@ struct ContentView: View {
                 ? model.kindDefinition(for: .prayer).displayName
                 : item.entryTitle
         ) {
-            model.setPrayerTopicStatus(
-                entryID: item.entryID,
-                topicID: item.topic.id,
-                status: item.topic.status == .answered ? .ongoing : .answered
-            )
+            // The row leaves its list (기도중 ↔ 응답); let it fade out rather than vanish.
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.3)) {
+                model.setPrayerTopicStatus(
+                    entryID: item.entryID,
+                    topicID: item.topic.id,
+                    status: item.topic.status == .answered ? .ongoing : .answered
+                )
+            }
         }
         .onTapGesture {
             model.selectEntry(item.entryID)
@@ -511,22 +536,25 @@ struct ContentView: View {
             preferredCompactColumn = .detail
             #endif
         }
+        .journalRowBackground()
     }
 
     @ViewBuilder
     private var entryListContent: some View {
-        NewEntryListButton {
-            model.beginNewEntry()
-        }
-
         // The section always renders the same ForEach. Swapping it for a
         // placeholder view when the last entry goes away changes the list
         // structure mid swipe-to-delete, which trips UIKit's row-count check
         // and crashes.
-        Section("노트") {
+        Section {
             ForEach(model.entries) { entry in
                 EntryRowWithActions(entry: entry)
                     .tag(entry.id)
+                    .journalRowBackground(isSelected: model.selectedEntryID == entry.id)
+            }
+        } header: {
+            // Over the empty state, a lone header reads as a broken list.
+            if !model.entries.isEmpty {
+                Text("기록")
             }
         }
     }
@@ -636,4 +664,17 @@ extension Notification.Name {
     static let saveJournalEntry = Notification.Name(
         "PilgrimJournal.saveEntry"
     )
+}
+
+extension View {
+    /// Paper rows on the canvas. iOS stops drawing its own selection once a
+    /// row has a background, so the selected row carries it here.
+    @ViewBuilder
+    fileprivate func journalRowBackground(isSelected: Bool = false) -> some View {
+        #if os(iOS)
+        listRowBackground(isSelected ? JournalTheme.selection : JournalTheme.paper)
+        #else
+        self
+        #endif
+    }
 }

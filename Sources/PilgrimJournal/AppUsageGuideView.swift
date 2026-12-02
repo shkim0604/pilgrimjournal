@@ -30,7 +30,7 @@ enum AppUsageGuideContent {
                     title: String(localized: "새 기록 만들기"),
                     body: String(
                         localized:
-                            "기록 목록의 ‘새 노트’ 또는 도구 막대의 작성 버튼을 누르세요. 기록 정보를 열어 유형과 날짜를 정하고 제목과 본문을 작성하면 변경 내용이 자동으로 저장됩니다."
+                            "기록 목록 위 도구 막대의 ‘새 기록’ 버튼을 누르세요. 기록 정보를 열어 유형과 날짜를 정하고 제목과 본문을 작성하면 변경 내용이 자동으로 저장됩니다."
                     )
                 ),
                 AppUsageGuideItem(

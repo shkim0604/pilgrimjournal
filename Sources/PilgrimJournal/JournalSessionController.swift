@@ -415,6 +415,11 @@ final class JournalSessionController: ObservableObject {
         #endif
 
         let defaults = UserDefaults(suiteName: scope.userDefaultsSuiteName) ?? .standard
+        if isVisualTesting {
+            // The store is in-memory per launch; kinds, notebooks and prayer
+            // templates in this suite must start fresh with it.
+            defaults.removePersistentDomain(forName: scope.userDefaultsSuiteName)
+        }
         let model = try AppModel(
             repository: repository,
             importStore: importStore,

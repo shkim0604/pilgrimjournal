@@ -33,7 +33,8 @@ struct PrayerTopicReadOnlyList: View {
                     systemName: topic.status == .answered
                         ? "checkmark.square.fill" : "square"
                 )
-                .foregroundStyle(topic.status == .answered ? Color.green : Color.secondary)
+                .foregroundStyle(
+                    topic.status == .answered ? JournalTheme.brandPrimary : Color.secondary)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: 6) {
                         Text(topic.text)
@@ -47,7 +48,7 @@ struct PrayerTopicReadOnlyList: View {
                     if let answeredAt = topic.answeredAt, topic.status == .answered {
                         Text("응답 \(answeredAt, format: .dateTime.year().month().day())")
                             .font(.caption)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(JournalTheme.brandPrimary)
                     }
                     if let memo = topic.memo {
                         Text(memo)
@@ -90,7 +91,7 @@ struct PrayerTopicItemRow: View {
                 if item.topic.status == .answered, let answeredAt = item.topic.answeredAt {
                     Text("응답 \(answeredAt, format: .dateTime.year().month().day())")
                         .font(.caption)
-                        .foregroundStyle(.green)
+                        .foregroundStyle(JournalTheme.brandPrimary)
                 }
                 if let memo = item.topic.memo {
                     Text(memo)
@@ -135,7 +136,7 @@ struct PrayerOutcomeBadge: View {
 
     private var color: Color {
         switch outcome {
-        case .yes: return .green
+        case .yes: return JournalTheme.brandPrimary
         case .no: return .secondary
         case .wait: return .orange
         }
@@ -143,17 +144,61 @@ struct PrayerOutcomeBadge: View {
 }
 
 /// Shared checkbox button that flips a topic between 기도중 and 응답.
+///
+/// Marking a prayer answered is the one moment this app celebrates: the
+/// check settles in, a warm light opens behind it and fades, and a success
+/// haptic lands. Going back to 기도중 stays quiet. Reduce Motion keeps only
+/// the haptic and the symbol swap.
 struct PrayerTopicCheckbox: View {
     let status: PrayerStatus
     var outcome: PrayerAnswerOutcome?
     let accessibilityLabel: String
     let action: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Bumped once per 응답, so reverting or re-rendering never replays it.
+    @State private var answeredMoments = 0
 
     var body: some View {
-        Button(action: action) {
+        Button {
+            if status != .answered {
+                // Fired here, not on the status change: in the 기도중 list the
+                // row leaves as soon as the topic is answered.
+                #if os(iOS)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                #endif
+                if !reduceMotion { answeredMoments += 1 }
+            }
+            action()
+        } label: {
             Image(systemName: status == .answered ? "checkmark.square.fill" : "square")
-                .foregroundStyle(status == .answered ? Color.green : Color.secondary)
+                .foregroundStyle(
+                    status == .answered ? JournalTheme.brandPrimary : Color.secondary
+                )
                 .imageScale(.large)
+                .contentTransition(.symbolEffect(.replace))
+                .symbolEffect(.bounce, value: answeredMoments)
+                .keyframeAnimator(
+                    initialValue: AnsweredLight(),
+                    trigger: answeredMoments
+                ) { checkbox, light in
+                    checkbox.background {
+                        Circle()
+                            .fill(JournalTheme.accentWarm)
+                            .blur(radius: 6)
+                            .scaleEffect(light.scale)
+                            .opacity(light.opacity)
+                            .allowsHitTesting(false)
+                    }
+                } keyframes: { _ in
+                    KeyframeTrack(\.scale) {
+                        LinearKeyframe(0.6, duration: 0)
+                        CubicKeyframe(2.6, duration: 0.9)
+                    }
+                    KeyframeTrack(\.opacity) {
+                        LinearKeyframe(0.55, duration: 0)
+                        CubicKeyframe(0, duration: 0.9)
+                    }
+                }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
@@ -161,4 +206,10 @@ struct PrayerTopicCheckbox: View {
                 ? String(localized: "기도중으로 되돌리기: \(accessibilityLabel)")
                 : String(localized: "응답으로 표시: \(accessibilityLabel)"))
     }
+}
+
+/// The warm light behind a freshly answered checkbox; idle is invisible.
+private struct AnsweredLight {
+    var scale: CGFloat = 1
+    var opacity: Double = 0
 }

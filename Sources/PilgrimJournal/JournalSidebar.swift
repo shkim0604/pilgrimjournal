@@ -13,6 +13,99 @@ struct JournalSidebar: View {
     @State private var newNotebookName = ""
     @State private var notebookPendingDeletion: String?
     @State private var notebookPendingShare: String?
+    @State private var notebookPendingRename: String?
+    @State private var renamedNotebookName = ""
+    /// Rows held without moving on iOS, whose actions are shown in a dialog
+    /// (the long press that would open a context menu reorders instead).
+    @State private var notebookPendingActions: String?
+    @State private var kindPendingActions: KindDefinition?
+
+    /// Active kinds in the user's order; unknown kinds and 미분류 stay pinned
+    /// after them.
+    private var kindRows: some View {
+        let movable = model.kindCatalog.creatableKinds
+        let pinned = model.sidebarKinds.filter { definition in
+            !movable.contains { $0.kind == definition.kind }
+        }
+        let selectedKind: JournalKind? =
+            model.selectedNotebookName == nil
+                && model.selectedSharedSpaceID == nil
+                && model.selectedGroupID == nil
+            ? model.selectedKind
+            : nil
+        return SidebarReorderableRows(
+            items: movable,
+            trailingItems: pinned,
+            id: \.kind,
+            selectedID: selectedKind,
+            onSelect: { selectKind($0.kind) },
+            onReorder: reorderKinds,
+            onHold: { kindPendingActions = $0 }
+        ) { definition in
+            let isSelected = selectedKind == definition.kind
+            JournalSidebarItemLabel(
+                title: definition.displayName,
+                systemImage: KindIconCatalog.displaySymbol(for: definition.iconToken),
+                accent: JournalTheme.categoryColor(for: definition),
+                isSelected: isSelected
+            )
+            .accessibilityLabel(definition.displayName)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            #if os(macOS)
+            .contextMenu { kindActions(for: definition) }
+            #endif
+        }
+    }
+
+    @ViewBuilder
+    private func kindActions(for definition: KindDefinition) -> some View {
+        if !definition.kind.isUnclassified {
+            Button("유형 수정…") { model.openKindManagement(editing: definition.kind) }
+        }
+        Button("유형 관리…") { model.openKindManagement() }
+    }
+
+    private var notebookRows: some View {
+        SidebarReorderableRows(
+            items: model.notebooks,
+            id: \.self,
+            selectedID: model.selectedNotebookName,
+            onSelect: { selectNotebook($0) },
+            onReorder: { model.reorderNotebooks($0) },
+            onHold: { notebookPendingActions = $0 }
+        ) { notebook in
+            let displayName = NotebookDisplayName.displayName(notebook)
+            JournalSidebarItemLabel(
+                title: displayName,
+                systemImage: "book.closed",
+                accent: JournalTheme.brandPrimary,
+                isSelected: model.selectedNotebookName == notebook
+            )
+            .accessibilityLabel(displayName)
+            .accessibilityAddTraits(model.selectedNotebookName == notebook ? .isSelected : [])
+            #if os(macOS)
+            .contextMenu { notebookActions(for: notebook) }
+            #endif
+        }
+    }
+
+    @ViewBuilder
+    private func notebookActions(for notebook: String) -> some View {
+        Button("이름 변경") {
+            renamedNotebookName = NotebookDisplayName.displayName(notebook)
+            notebookPendingRename = notebook
+        }
+        if model.canShare {
+            Button {
+                notebookPendingShare = notebook
+            } label: {
+                Label("공유…", systemImage: "person.crop.circle.badge.plus")
+            }
+        }
+        Button("노트북 삭제", role: .destructive) {
+            notebookPendingDeletion = notebook
+        }
+    }
 
     var body: some View {
         List {
@@ -32,19 +125,7 @@ struct JournalSidebar: View {
             }
 
             Section("유형") {
-                ForEach(model.sidebarKinds, id: \.kind) { definition in
-                    JournalSidebarItem(
-                        title: definition.displayName,
-                        systemImage: KindIconCatalog.displaySymbol(
-                            for: definition.iconToken
-                        ),
-                        accent: JournalTheme.categoryColor(for: definition),
-                        isSelected: model.selectedKind == definition.kind
-                            && model.selectedNotebookName == nil
-                    ) {
-                        selectKind(definition.kind)
-                    }
-                }
+                kindRows
             }
 
             Section(
@@ -52,32 +133,8 @@ struct JournalSidebar: View {
                     localized: "sidebar.notebooks", defaultValue: "노트북",
                     comment: "Sidebar section header listing notebooks")
             ) {
-                ForEach(model.notebooks, id: \.self) { notebook in
-                    JournalSidebarItem(
-                        title: NotebookDisplayName.displayName(notebook),
-                        systemImage: "book.closed",
-                        accent: JournalTheme.brandPrimary,
-                        isSelected: model.selectedNotebookName == notebook
-                    ) {
-                        selectNotebook(notebook)
-                    }
-                    .contextMenu {
-                        if model.canShare {
-                            Button {
-                                notebookPendingShare = notebook
-                            } label: {
-                                Label("공유…", systemImage: "person.crop.circle.badge.plus")
-                            }
-                        }
-                        Button("노트북 삭제", role: .destructive) {
-                            notebookPendingDeletion = notebook
-                        }
-                    }
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button("삭제", role: .destructive) {
-                            notebookPendingDeletion = notebook
-                        }
-                    }
+                if !model.notebooks.isEmpty {
+                    notebookRows
                 }
                 Button {
                     newNotebookName = ""
@@ -165,6 +222,41 @@ struct JournalSidebar: View {
         } message: {
             Text("노트북의 기록이 ‘공유됨’으로 옮겨집니다. 초대한 사람은 함께 보고 고칠 수 있고, 공유를 끝내면 다시 내 노트북으로 돌아옵니다.")
         }
+        .alert(
+            "노트북 이름 바꾸기",
+            isPresented: Binding(
+                get: { notebookPendingRename != nil },
+                set: { if !$0 { notebookPendingRename = nil } }
+            )
+        ) {
+            TextField("노트북 이름", text: $renamedNotebookName)
+            Button("취소", role: .cancel) { notebookPendingRename = nil }
+            Button("이름 변경") { renameNotebook() }
+        }
+        .confirmationDialog(
+            notebookPendingActions.map(NotebookDisplayName.displayName) ?? "",
+            isPresented: Binding(
+                get: { notebookPendingActions != nil },
+                set: { if !$0 { notebookPendingActions = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let notebook = notebookPendingActions {
+                notebookActions(for: notebook)
+            }
+        }
+        .confirmationDialog(
+            kindPendingActions?.displayName ?? "",
+            isPresented: Binding(
+                get: { kindPendingActions != nil },
+                set: { if !$0 { kindPendingActions = nil } }
+            ),
+            titleVisibility: .visible
+        ) {
+            if let definition = kindPendingActions {
+                kindActions(for: definition)
+            }
+        }
         .navigationTitle("Pilgrim Journal")
         #if os(iOS)
         // 접근성 글자 크기에서 large title은 줄바꿈 없이 잘리므로 inline으로 낮춘다.
@@ -202,24 +294,24 @@ struct JournalSidebar: View {
         selectNotebook(created)
     }
 
+    private func renameNotebook() {
+        guard let notebook = notebookPendingRename else { return }
+        notebookPendingRename = nil
+        let trimmed = renamedNotebookName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed != NotebookDisplayName.displayName(notebook) else { return }
+        model.renameNotebook(notebook, to: renamedNotebookName)
+    }
+
+    private func reorderKinds(_ ordered: [KindDefinition]) {
+        do {
+            try model.reorderKinds(ordered.map(\.kind))
+        } catch {
+            model.errorMessage = error.localizedDescription
+        }
+    }
+
     private func openSettings() {
         model.showSettings()
         preferredCompactColumn = .detail
-    }
-}
-
-struct NewEntryListButton: View {
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            Label("새 노트", systemImage: "square.and.pencil")
-                .font(.headline)
-                .foregroundStyle(JournalTheme.brandPrimary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint("빈 노트를 오른쪽 편집기에 엽니다.")
     }
 }

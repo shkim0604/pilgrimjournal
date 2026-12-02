@@ -5,9 +5,14 @@ import SwiftUI
 struct KindManagementSheet: View {
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var model: AppModel
-    @State private var path: [KindEditorRoute] = []
+    @State private var path: [KindEditorRoute]
     @State private var errorMessage: String?
     @State private var pendingDeletion: KindDeletionDialog?
+
+    /// `editing` opens the sheet on that kind's editor, with the list behind it.
+    init(editing kind: JournalKind? = nil) {
+        _path = State(initialValue: kind.map { [.edit($0)] } ?? [])
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -436,6 +441,14 @@ extension KindColorToken {
         case .stone: String(localized: "회색")
         case .teal: String(localized: "청록색")
         case .rose: String(localized: "장미색")
+        case .olive: String(localized: "올리브색")
+        case .forest: String(localized: "숲색")
+        case .ocean: String(localized: "바다색")
+        case .indigo: String(localized: "남색")
+        case .plum: String(localized: "자두색")
+        case .coral: String(localized: "산호색")
+        case .wine: String(localized: "와인색")
+        case .umber: String(localized: "갈색")
         }
     }
 }

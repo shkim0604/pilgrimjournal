@@ -1,10 +1,6 @@
 import JournalDomain
 import SwiftUI
 
-#if canImport(UIKit)
-import UIKit
-#endif
-
 /// Editable 기도제목 checklist with sections (카테고리) and templates, shown above
 /// the body in both entry editors.
 ///
@@ -27,7 +23,7 @@ struct PrayerTopicChecklistEditor: View {
     @State private var sectionFrames: [String: CGRect] = [:]
     /// Section midlines frozen at lift time, so the target slot is computed
     /// against stable positions instead of frames that move mid-animation.
-    @State private var dragSlots: [(category: String, midY: CGFloat)] = []
+    @State private var dragSlots: [ReorderSlots.Slot<String>] = []
 
     private static let reorderSpace = "prayer-section-reorder"
 
@@ -190,9 +186,9 @@ struct PrayerTopicChecklistEditor: View {
                     commitCategoryRename()
                     draggingCategory = category
                     dragSlots = categories.compactMap { name in
-                        sectionFrames[name].map { (category: name, midY: $0.midY) }
+                        sectionFrames[name].map { ReorderSlots.Slot(id: name, midY: $0.midY) }
                     }
-                    liftHaptic()
+                    ReorderHaptics.lift()
                 }
                 if let drag { moveDraggedSection(toPointerY: drag.location.y) }
             }
@@ -205,33 +201,14 @@ struct PrayerTopicChecklistEditor: View {
     private func moveDraggedSection(toPointerY pointerY: CGFloat) {
         guard let dragging = draggingCategory,
             let from = categories.firstIndex(of: dragging),
-            !dragSlots.isEmpty
-        else { return }
-        // Insertion slot = how many of the other sections' frozen midlines the
-        // pointer sits below. Frozen slots keep this stable while views animate.
-        let othersAbove = dragSlots.filter {
-            $0.category != dragging && $0.midY < pointerY
-        }.count
-        guard othersAbove != from else { return }
-        withAnimation(.easeInOut(duration: 0.18)) {
-            categories.move(
-                fromOffsets: IndexSet(integer: from),
-                toOffset: othersAbove > from ? othersAbove + 1 : othersAbove
+            let offset = ReorderSlots.moveOffset(
+                dragging: dragging, from: from, slots: dragSlots, pointerY: pointerY
             )
+        else { return }
+        withAnimation(.easeInOut(duration: 0.18)) {
+            categories.move(fromOffsets: IndexSet(integer: from), toOffset: offset)
         }
-        stepHaptic()
-    }
-
-    private func liftHaptic() {
-        #if canImport(UIKit)
-        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        #endif
-    }
-
-    private func stepHaptic() {
-        #if canImport(UIKit)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        #endif
+        ReorderHaptics.step()
     }
 
     private func beginCategoryRename(at index: Int) {
@@ -386,7 +363,7 @@ private struct PrayerTopicEditorRow: View {
                         if let answeredAt = topic.answeredAt {
                             Text("응답 \(answeredAt, format: .dateTime.year().month().day())")
                                 .font(.caption)
-                                .foregroundStyle(.green)
+                                .foregroundStyle(JournalTheme.brandPrimary)
                                 .lineLimit(1)
                         }
                         if topic.answerNote == nil {
