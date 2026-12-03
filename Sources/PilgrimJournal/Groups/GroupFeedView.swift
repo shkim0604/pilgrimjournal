@@ -68,6 +68,14 @@ struct GroupFeedView: View {
 
     private func feedList(now: Date) -> some View {
         List(selection: postSelection) {
+            if let group, group.status != .active {
+                GroupStatusBanner(group: group) {
+                    groups.presentedSheet = .vote(groupID: group.id)
+                }
+                .listRowInsets(EdgeInsets(top: 6, leading: 10, bottom: 6, trailing: 10))
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
+            }
             if let message = feed.refreshError {
                 Label(message, systemImage: "wifi.exclamationmark")
                     .font(.footnote)

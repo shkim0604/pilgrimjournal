@@ -5,7 +5,6 @@ import JournalGroups
 import PhotosUI
 import PilgrimAPI
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// "그룹 시작하기": Apple re-authentication for the group server, then the sign-up screen
 /// (terms, display name, optional profile photo). Which step shows follows
@@ -313,59 +312,31 @@ enum GroupProfilePhotoError: Error, Equatable {
     case tooLarge
 }
 
-/// Shrinks a picked photo for the group server: long edge at most 1600 px with the
-/// orientation applied, JPEG from quality 0.7 down to 0.3, then smaller, until it is at most
-/// 500 KB. The JPEG is written from pixels only, so EXIF, GPS and other metadata are gone.
-///
-/// Phase 2 replaces this with A1's `ImageCompressor` (same `PhotoLimits` ladder) once it lands.
+/// Prepares a picked profile photo through `ImageCompressor.compressProfilePhoto` (same
+/// `PhotoLimits` ladder as post/comment photos: EXIF/GPS stripped, transparency flattened) and
+/// decodes a preview `CGImage` from the compressed JPEG.
 enum GroupProfilePhotoPreparer {
     static func prepare(_ data: Data, clientID: UUID = UUID()) throws -> PreparedGroupPhoto {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
+        let compressed: CompressedImage
+        do {
+            compressed = try ImageCompressor.compressProfilePhoto(data)
+        } catch .cannotFitLimit {
+            throw GroupProfilePhotoError.tooLarge
+        } catch {
             throw GroupProfilePhotoError.unreadable
         }
-        var longEdge = PhotoLimits.maxLongEdge
-        for _ in 0..<8 {
-            guard let image = thumbnail(source, maxPixelSize: longEdge) else {
-                throw GroupProfilePhotoError.unreadable
-            }
-            var quality = PhotoLimits.Compression.initialQuality
-            while quality >= PhotoLimits.Compression.minimumQuality - 0.001 {
-                if let jpeg = encodeJPEG(image, quality: quality),
-                    jpeg.count <= PhotoLimits.maxPhotoBytes
-                {
-                    return PreparedGroupPhoto(
-                        clientID: clientID, jpegData: jpeg, width: image.width,
-                        height: image.height, previewImage: image)
-                }
-                quality -= PhotoLimits.Compression.qualityStep
-            }
-            longEdge = Int(
-                Double(max(image.width, image.height)) * PhotoLimits.Compression.downscaleFactor)
-            guard longEdge >= 64 else { break }
-        }
-        throw GroupProfilePhotoError.tooLarge
-    }
-
-    private static func thumbnail(_ source: CGImageSource, maxPixelSize: Int) -> CGImage? {
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
-        ]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-    }
-
-    private static func encodeJPEG(_ image: CGImage, quality: Double) -> Data? {
-        let output = NSMutableData()
         guard
-            let destination = CGImageDestinationCreateWithData(
-                output, UTType.jpeg.identifier as CFString, 1, nil)
-        else { return nil }
-        CGImageDestinationAddImage(
-            destination, image,
-            [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
-        guard CGImageDestinationFinalize(destination) else { return nil }
-        return output as Data
+            let source = CGImageSourceCreateWithData(compressed.data as CFData, nil),
+            let preview = CGImageSourceCreateImageAtIndex(source, 0, nil)
+        else {
+            throw GroupProfilePhotoError.unreadable
+        }
+        return PreparedGroupPhoto(
+            clientID: clientID,
+            jpegData: compressed.data,
+            width: compressed.width,
+            height: compressed.height,
+            previewImage: preview
+        )
     }
 }

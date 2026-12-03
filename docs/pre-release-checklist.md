@@ -95,8 +95,9 @@
       - 처리방침·이용 안내·링크(2026-11-19): `site/index.html`에 그룹 서버 처리방침(`#ko-privacy`,
         `#en-privacy`), `site/group-terms.html`(한·영, 운영자 Seonghoon Kim, 문의 메일·지원 페이지), 가입 화면
         "이용 안내 보기"는 `SupportLinks.groupTerms`. `/i/:code`와 업데이트 안내(`GroupsAppStoreLink`)의 App Store
-        링크는 `id6799469852`. 라벨 값은 `docs/app-store-privacy-label.md`. **남은 것:**
-        - `site/` 두 파일을 공개 저장소 `shkim0604/pilgrim-support`에 올리고 두 주소가 열리는지 확인(주인).
+        링크는 `id6799469852`. 라벨 값은 `docs/app-store-privacy-label.md`. `site/index.html`과
+        `site/group-terms.html`은 공개 저장소 `shkim0604/pilgrim-support`에 반영했고 두 주소 모두
+        200 응답을 확인했다(2026-12-02). **남은 것:**
         - 서버 재배포(`make -C server deploy`) 뒤 `/i/<코드>`의 App Store 링크 확인.
         - 시행일은 그룹을 켜는 업데이트 때 `site/group-terms.html`과 `docs/group-terms.md`에 적는다.
         - 라벨은 그룹을 켜는 빌드를 심사에 내는 날 App Store Connect에 게시하고, 연령 등급 질문지(사용자 콘텐츠,
