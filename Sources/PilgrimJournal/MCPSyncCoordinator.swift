@@ -349,7 +349,8 @@ extension AppModel {
     }
 
     func notifyMCPSyncUpsert(_ record: JournalEntryRecord) {
-        guard let mcpSync, mcpSync.scope.enabled, groups?.accountState.hasServerSession == true
+        guard let mcpSync, mcpSync.scope.enabled,
+            effectiveMCPServerController?.accountState.hasServerSession == true
         else {
             return
         }
@@ -360,7 +361,8 @@ extension AppModel {
     }
 
     func notifyMCPSyncDeleted(_ entryIDs: [UUID]) {
-        guard let mcpSync, mcpSync.scope.enabled, groups?.accountState.hasServerSession == true,
+        guard let mcpSync, mcpSync.scope.enabled,
+            effectiveMCPServerController?.accountState.hasServerSession == true,
             !entryIDs.isEmpty
         else { return }
         let catalog = kindCatalog

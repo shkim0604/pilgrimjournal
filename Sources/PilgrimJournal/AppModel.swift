@@ -162,6 +162,12 @@ final class AppModel: ObservableObject {
     }
     /// Opt-in one-way mirror coordinator for remote AI(Gemini) MCP access.
     var mcpSync: MCPSyncCoordinator?
+    /// Dedicated server session controller for AI(Gemini) MCP when `GroupsFeature` is off.
+    var mcpServerController: GroupsController?
+
+    var effectiveMCPServerController: GroupsController? {
+        groups ?? mcpServerController
+    }
     /// Which posted group prayer lines came from which prayer-note topics.
     var groupPrayerLinks: GroupPrayerLinkStore
     /// The latest answered-mark push to the group server; each one waits for the one before.

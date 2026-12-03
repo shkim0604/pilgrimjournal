@@ -461,6 +461,15 @@ final class JournalSessionController: ObservableObject {
             groups.onOpenRoute = { route in opener.receive(route) }
             model.groups = groups
         }
+        if model.mcpSync == nil, !isVisualTesting {
+            let account = GroupCredentialStore.account(
+                forAppleUser: lastAppleUserIdentifier ?? scope.appleUserHash)
+            let mcpController = GroupsController(api: GroupsFeature.mcpAPIFactory()(account))
+            model.mcpServerController = mcpController
+            if let api = mcpController.api as? any MCPServerAPI {
+                model.mcpSync = MCPSyncCoordinator(api: api, defaults: model.notebookDefaults)
+            }
+        }
         return model
     }
 

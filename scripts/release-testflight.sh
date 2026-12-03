@@ -176,7 +176,7 @@ for platform in "${PLATFORMS[@]}"; do
         -archivePath "$ARCHIVE_PATH" \
         -derivedDataPath "$DD_PATH" \
         -allowProvisioningUpdates \
-        "${AUTH_ARGS[@]}" \
+        ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"} \
         archive
 
     ACTUAL_BUILD=$(/usr/libexec/PlistBuddy -c "Print :ApplicationProperties:CFBundleVersion" "$ARCHIVE_PATH/Info.plist")
@@ -201,7 +201,7 @@ for platform in "${PLATFORMS[@]}"; do
         -exportOptionsPlist "$EXPORT_PLIST" \
         -exportPath "$BUILD_ROOT/export-$platform" \
         -allowProvisioningUpdates \
-        "${AUTH_ARGS[@]}"
+        ${AUTH_ARGS[@]+"${AUTH_ARGS[@]}"}
     echo "-> [$platform] 업로드 완료!"
 done
 
