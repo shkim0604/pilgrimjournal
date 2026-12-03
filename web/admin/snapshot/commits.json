@@ -1,14 +1,139 @@
 {
   "commits": [
     {
-      "date": "2026-11-14T02:21:28-05:00",
-      "hash": "da15a5b",
-      "subject": "docs(spec): add the private groups openspec change (T0.1)"
+      "date": "2026-11-20T02:12:54-05:00",
+      "hash": "2f09a6c",
+      "subject": "docs: record the dev-Mac restore drill (2026-11-20) (#64)"
     },
     {
-      "date": "2026-11-14T01:58:30-05:00",
-      "hash": "8121df3",
-      "subject": "docs: bring in the group server design from #26"
+      "date": "2026-11-20T00:30:10-05:00",
+      "hash": "6271582",
+      "subject": "feat(groups): infinite scroll for the feed and comments (#63)"
+    },
+    {
+      "date": "2026-11-19T23:31:59-05:00",
+      "hash": "9ed780f",
+      "subject": "feat(groups): import prayer topics from my prayer notes, keep answers in step (#62)"
+    },
+    {
+      "date": "2026-11-19T23:18:22-05:00",
+      "hash": "41300b5",
+      "subject": "feat(groups): let authors mark prayer items answered (#61)"
+    },
+    {
+      "date": "2026-11-19T23:00:14-05:00",
+      "hash": "f2991d6",
+      "subject": "feat(groups): show prayer requests like a prayer note (#60)"
+    },
+    {
+      "date": "2026-11-19T22:45:58-05:00",
+      "hash": "75300a0",
+      "subject": "perf(groups): upload post photos in parallel, open the new post at once (#59)"
+    },
+    {
+      "date": "2026-11-19T21:24:58Z",
+      "hash": "ceb468b",
+      "subject": "fix(admin): close the deferred review minors (#58)"
+    },
+    {
+      "date": "2026-11-19T15:43:17-05:00",
+      "hash": "c5d37d5",
+      "subject": "fix(groups): tidy scrap and group feed screens (#56)"
+    },
+    {
+      "date": "2026-11-19T15:12:28-05:00",
+      "hash": "04b0d68",
+      "subject": "docs: record 1.2.0 (31) release date as the upload date (#57)"
+    },
+    {
+      "date": "2026-11-19T15:12:22-05:00",
+      "hash": "d92b049",
+      "subject": "docs(groups): privacy policy, group usage guide, App Store link (#55)"
+    },
+    {
+      "date": "2026-11-19T13:45:16-05:00",
+      "hash": "5d1d1c6",
+      "subject": "docs: triage old pre-release checklist items (#54)"
+    },
+    {
+      "date": "2026-11-19T08:58:56-05:00",
+      "hash": "35a0147",
+      "subject": "docs(groups): session H for the release, ops status as of 2026-11-18 (#53)"
+    },
+    {
+      "date": "2026-11-18T22:53:00-05:00",
+      "hash": "8fc9e85",
+      "subject": "Merge pull request #52 from shkim0604/chore/backup-icloud"
+    },
+    {
+      "date": "2026-11-18T22:27:06-05:00",
+      "hash": "4e68ead",
+      "subject": "chore(server): back up to the operator's iCloud Drive instead of R2"
+    },
+    {
+      "date": "2026-11-18T19:40:35-05:00",
+      "hash": "26f2ce1",
+      "subject": "Merge pull request #51 from shkim0604/fix/groups-sheet-host"
+    },
+    {
+      "date": "2026-11-18T17:38:37-05:00",
+      "hash": "98d54b6",
+      "subject": "docs(groups): record the local scenario check (3.3), deploy (3.4) and merge (3.5)"
+    },
+    {
+      "date": "2026-11-18T17:36:32-05:00",
+      "hash": "b0b6e61",
+      "subject": "fix(groups): host the group sheets at the window root"
+    },
+    {
+      "date": "2026-11-18T10:10:28-05:00",
+      "hash": "440e740",
+      "subject": "fix(data): back up every revision; page in the store and re-index only changed entries (#49)"
+    },
+    {
+      "date": "2026-11-18T10:10:24-05:00",
+      "hash": "3f8d1e7",
+      "subject": "fix(server): APNs send timeout, undecodable outbox rows, concurrency tests, subscription flag readiness (#50)"
+    },
+    {
+      "date": "2026-11-18T10:10:19-05:00",
+      "hash": "63a73de",
+      "subject": "fix(ops): stale backup lock, pre-restore copies, Docker image builds in CI (#48)"
+    },
+    {
+      "date": "2026-11-16T15:36:59-05:00",
+      "hash": "c9c7bed",
+      "subject": "fix(app): verified iCloud identity, safe account deletion, fail-closed app lock, trashed entries stay trashed (#47)"
+    },
+    {
+      "date": "2026-11-16T15:36:55-05:00",
+      "hash": "3ffdc94",
+      "subject": "fix(server): refresh rate-limit bucket, own comments and reactions removable past blocks (#46)"
+    },
+    {
+      "date": "2026-11-16T15:36:52-05:00",
+      "hash": "0c99927",
+      "subject": "fix(admin): cap login attempts per address, prune old failures (#45)"
+    },
+    {
+      "date": "2026-11-16T14:14:06-05:00",
+      "hash": "9f42d47",
+      "subject": "fix(server): Docker build context, Apple key script, and two flaky tests (#44)"
+    },
+    {
+      "date": "2026-11-16T13:27:09-05:00",
+      "hash": "51e3065",
+      "subject": "feat(groups): private groups in the app, off in Release (#42)"
+    },
+    {
+      "date": "2026-11-16T09:51:38-05:00",
+      "hash": "99aa2b0",
+      "subject": "feat(groups): group server, contract package, console reports page and CI (#43)"
+    },
+    {
+      "date": "2026-11-14T03:49:09-05:00",
+      "hash": "9a72f60",
+      "subject": "docs: self-hosted group server design (Mac mini) (#26)"
     },
     {
       "date": "2026-11-14T06:51:06Z",
@@ -24,132 +149,7 @@
       "date": "2026-11-09T14:25:54-05:00",
       "hash": "a05e694",
       "subject": "refactor: 앱 레이어 큰 파일 분할 (동작 변경 없음) (#39)"
-    },
-    {
-      "date": "2026-11-07T01:38:48-05:00",
-      "hash": "fcc84dc",
-      "subject": "fix(account-deletion): erase family-sharing data from iCloud (#38)"
-    },
-    {
-      "date": "2026-11-07T00:20:46-05:00",
-      "hash": "16c5706",
-      "subject": "docs: 문서 정리 — 아카이브, known-issues 규칙화, 추적 문서 축소, CLAUDE.md 정비 (#37)"
-    },
-    {
-      "date": "2026-11-06T23:13:09-05:00",
-      "hash": "e116313",
-      "subject": "docs(admin): force-recreate on update, drop bootstrap vars in prod, locally-managed tunnel steps (#36)"
-    },
-    {
-      "date": "2026-11-07T03:38:56Z",
-      "hash": "1785b4b",
-      "subject": "chore(admin): refresh commits snapshot after the console merge (#35)"
-    },
-    {
-      "date": "2026-11-07T03:32:59Z",
-      "hash": "9b41932",
-      "subject": "feat(prayer): 기도제목 체크리스트, 응답/기도중 모아보기, 섹션·템플릿 (#32)"
-    },
-    {
-      "date": "2026-11-06T22:20:56-05:00",
-      "hash": "86ef96b",
-      "subject": "feat(admin): 개발자 관리 콘솔 (pilgrim.delight-house.org/admin) (#34)"
-    },
-    {
-      "date": "2026-11-07T03:08:30Z",
-      "hash": "7aade38",
-      "subject": "feat(sharing): share notebooks and entries over iCloud (CloudKit, no server) (#33)"
-    },
-    {
-      "date": "2026-11-06T05:56:37+09:00",
-      "hash": "d3d85d0",
-      "subject": "Mac focus mode: title and body only, bullet alignment, opening-text echo guard (#29)"
-    },
-    {
-      "date": "2026-11-06T05:54:53+09:00",
-      "hash": "4e8765e",
-      "subject": "feat(brand): replace the book-and-flame icon with an oil lamp (#25)"
-    },
-    {
-      "date": "2026-11-06T05:53:36+09:00",
-      "hash": "5da315c",
-      "subject": "chore(build): give Debug builds the com.dhouse.PilgrimJournal.debug bundle ID (#30)"
-    },
-    {
-      "date": "2026-11-06T05:53:32+09:00",
-      "hash": "d193b4b",
-      "subject": "feat(kinds): make kind editing free again (#28)"
-    },
-    {
-      "date": "2026-11-04T00:17:57+09:00",
-      "hash": "97b9a23",
-      "subject": "feat(sync): add a manual 지금 동기화 button to settings (#24)"
-    },
-    {
-      "date": "2026-10-25T21:19:30+09:00",
-      "hash": "8fea642",
-      "subject": "feat(settings): choose the app language (System, 한국어, English) (#23)"
-    },
-    {
-      "date": "2026-10-21T23:11:54+09:00",
-      "hash": "dbb310b",
-      "subject": "feat(premium): lock kind editing until a premium code is entered (#13)"
-    },
-    {
-      "date": "2026-10-21T23:03:57+09:00",
-      "hash": "152795e",
-      "subject": "fix(editor): close three reload edge cases left by user-managed kinds (#18)"
-    },
-    {
-      "date": "2026-10-17T02:59:46+09:00",
-      "hash": "55fcca4",
-      "subject": "feat(account): in-app account deletion and support page (1.1.0 build 29) (#20)"
-    },
-    {
-      "date": "2026-10-16T00:19:03+09:00",
-      "hash": "2fdfe35",
-      "subject": "fix(l10n): polish the English localization (#19)"
-    },
-    {
-      "date": "2026-10-15T22:55:07+09:00",
-      "hash": "208e8a5",
-      "subject": "docs: roadmap, ShareCardEval, and new-icon records (#17)"
-    },
-    {
-      "date": "2026-10-15T20:24:23+09:00",
-      "hash": "202138c",
-      "subject": "feat(brand): use the new flame-and-book app icon (1.1.0 build 28) (#16)"
-    },
-    {
-      "date": "2026-10-15T19:45:02+09:00",
-      "hash": "282bb76",
-      "subject": "feat(brand): show the app as \"Pilgrim\" and light a flame on the icon (#15)"
-    },
-    {
-      "date": "2026-10-15T18:41:33+09:00",
-      "hash": "102b614",
-      "subject": "build: bump to 1.1.0 (26) (#14)"
-    },
-    {
-      "date": "2026-10-15T17:50:51+09:00",
-      "hash": "196928c",
-      "subject": "feat(l10n): add English localization (#12)"
-    },
-    {
-      "date": "2026-10-15T17:46:38+09:00",
-      "hash": "1053c8d",
-      "subject": "feat(kinds): keep the four core kinds from being deleted (#11)"
-    },
-    {
-      "date": "2026-10-15T17:09:29+09:00",
-      "hash": "b550eeb",
-      "subject": "feat(settings): move kind editing from the sidebar into Settings (#10)"
-    },
-    {
-      "date": "2026-10-15T17:09:23+09:00",
-      "hash": "fb72f57",
-      "subject": "feat(macos): move a body image up or down with ▲▼ (#9)"
     }
   ],
-  "generatedAt": "2026-11-14T07:46:07+00:00"
+  "generatedAt": "2026-12-02T23:16:50+00:00"
 }

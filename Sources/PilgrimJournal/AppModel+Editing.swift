@@ -69,6 +69,7 @@ extension AppModel {
             if !applySavedPrayerRecordInPlace(record) {
                 refresh()
             }
+            notifyMCPSyncUpsert(record)
             return record
         } catch {
             errorMessage = error.localizedDescription
@@ -134,6 +135,7 @@ extension AppModel {
             markLocalMutation()
             selectedEntryID = restored.id
             refresh()
+            notifyMCPSyncUpsert(restored)
         } catch {
             errorMessage = error.localizedDescription
         }

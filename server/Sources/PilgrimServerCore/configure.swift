@@ -68,6 +68,7 @@ public func configure(_ app: Application, config: AppConfig) async throws {
     try SubscriptionsModule.register(app)
     try PushModule.register(app)
     try WebModule.register(app)
+    try MCPModule.register(app)
     try WorkerModule.register(app)
     try InternalModule.register(app)
 

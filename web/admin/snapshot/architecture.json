@@ -193,6 +193,36 @@
     },
     {
       "dependencies": [
+        "PilgrimMCPCore"
+      ],
+      "kind": "executable",
+      "linkedFrameworks": [],
+      "name": "PilgrimMCP"
+    },
+    {
+      "dependencies": [
+        "JournalBackup",
+        "JournalDomain"
+      ],
+      "kind": "library",
+      "linkedFrameworks": [
+        "sqlite3"
+      ],
+      "name": "PilgrimMCPCore"
+    },
+    {
+      "dependencies": [
+        "JournalBackup",
+        "JournalData",
+        "JournalDomain",
+        "PilgrimMCPCore"
+      ],
+      "kind": "test",
+      "linkedFrameworks": [],
+      "name": "PilgrimMCPTests"
+    },
+    {
+      "dependencies": [
         "JournalShareDrafts"
       ],
       "kind": "executable",

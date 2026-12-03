@@ -177,6 +177,15 @@ struct SettingsView: View {
             }
             if GroupsFeature.isEnabled, let groups = model.groups {
                 GroupsSettingsSection(groups: groups)
+                if let mcpSync = model.mcpSync {
+                    Section("AI 연동") {
+                        NavigationLink {
+                            MCPSettingsView(groups: groups, coordinator: mcpSync)
+                        } label: {
+                            Label("Gemini MCP 연동", systemImage: "sparkles")
+                        }
+                    }
+                }
             }
             Section("도움말") {
                 NavigationLink {

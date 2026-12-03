@@ -26,6 +26,8 @@ public struct AppConfig: Sendable {
     public var appleSignInKeyID: String?
     public var appleSignInPrivateKey: String?
     public var appleTokenEncryptionKey: String?
+    /// Sign in with Apple Services ID used by the MCP OAuth 2.1 web login (`APPLE_WEB_SERVICE_ID`).
+    public var appleWebServiceID: String
     public var apnsKeyID: String?
     public var apnsPrivateKey: String?
     public var appStoreIssuerID: String?
@@ -155,6 +157,7 @@ extension AppConfig {
             appleSignInKeyID: value("APPLE_SIWA_KEY_ID"),
             appleSignInPrivateKey: value("APPLE_SIWA_PRIVATE_KEY"),
             appleTokenEncryptionKey: value("APPLE_TOKEN_ENC_KEY"),
+            appleWebServiceID: value("APPLE_WEB_SERVICE_ID") ?? "com.dhouse.PilgrimJournal.web",
             apnsKeyID: value("APNS_KEY_ID"),
             apnsPrivateKey: value("APNS_PRIVATE_KEY"),
             appStoreIssuerID: value("APPSTORE_ISSUER_ID"),
@@ -213,6 +216,7 @@ extension AppConfig {
             appleSignInKeyID: nil,
             appleSignInPrivateKey: nil,
             appleTokenEncryptionKey: nil,
+            appleWebServiceID: "com.dhouse.PilgrimJournal.web",
             apnsKeyID: nil,
             apnsPrivateKey: nil,
             appStoreIssuerID: nil,

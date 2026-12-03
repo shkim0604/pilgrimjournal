@@ -24,6 +24,7 @@ let package = Package(
         .executable(name: "JournalChecks", targets: ["JournalChecks"]),
         .executable(name: "ShareCardEval", targets: ["ShareCardEval"]),
         .executable(name: "AdminSnapshot", targets: ["AdminSnapshot"]),
+        .executable(name: "PilgrimMCP", targets: ["PilgrimMCP"]),
     ],
     dependencies: [
         // The group-server contract (DTOs, error codes, expiry/vote rules), shared with the
@@ -134,6 +135,23 @@ let package = Package(
             dependencies: ["JournalData"],
             swiftSettings: [
                 swiftDataDefine,
+            ]
+        ),
+        // Read-only local STDIO MCP server for querying and summarizing Pilgrim Journal entries.
+        .target(
+            name: "PilgrimMCPCore",
+            dependencies: ["JournalDomain", "JournalBackup"],
+            linkerSettings: [.linkedLibrary("sqlite3")]
+        ),
+        .executableTarget(
+            name: "PilgrimMCP",
+            dependencies: ["PilgrimMCPCore"]
+        ),
+        .testTarget(
+            name: "PilgrimMCPTests",
+            dependencies: ["PilgrimMCPCore", "JournalDomain", "JournalData", "JournalBackup"],
+            swiftSettings: [
+                swiftDataDefine
             ]
         ),
         .testTarget(
