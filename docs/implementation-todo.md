@@ -8,10 +8,8 @@
 
 - **비공개 그룹 — Phase 2 통합의 남은 것** (2026-11-15, 브랜치 `feat/groups`, openspec
   `add-private-groups` tasks 3.3~3.5) — 앱 연결(3.2, A5~A8, A4)은 2026-11-16 `groups/p2-app`에서,
-  현지화(3.1)는 같은 날 `groups/p2-l10n`에서 끝났다(아래 완료). 남은 것:
-  - **화면 빈틈:** 투표 중·삭제 예정 배너(`GroupStatusBanner`)를 피드 맨 위에(지금은 그룹 설정에만).
-    프로필 사진은 아직 앱 쪽 `GroupProfilePhotoPreparer`로 줄인다(글·댓글·스티커는
-    `ImageCompressor`, 같은 기준) — 하나로 합칠지.
+  현지화(3.1)는 같은 날 `groups/p2-l10n`에서, 피드 상단 `GroupStatusBanner`와 프로필 사진
+  `ImageCompressor` 통합은 2026-12-02 `fix/groups-polish-phase2`에서 끝났다(아래 완료). 남은 것:
   - **구매 테스트:** 앱이 호스트하는 테스트 타깃(`xctest`에는 StoreKit이 거래를 주지 않는다).
   - **남은 검증:** 로컬 시나리오(3.3)·맥미니 배포(3.4)·main 합치기(3.5)는 끝났다(아래 완료). 남은 것은
     `xcrun simctl push`, 실기기 세션 H(실제 Apple 로그인·APNs·StoreKit·Universal Link).
@@ -174,6 +172,8 @@
   값을 정한다(`docs/device-verification.md` C-5 4단계).
 
 ## 완료
+
+- **비공개 그룹 — 피드 상태 배너 및 프로필 사진 압축 통합** (2026-12-02, 브랜치 `fix/groups-polish-phase2`) — `GroupFeedView` 상단에 투표 중·삭제 예정 배너(`GroupStatusBanner`, 투표 시트 바로 열기 포함)를 표시하고, `GroupProfilePhotoPreparer`가 중복 ImageIO 사다리 대신 `ImageCompressor.compressProfilePhoto`를 호출하도록 통합했다.
 
 - **기도 응답 시각적 강조, iPhone 디자인 리뷰 반영, 유형 색·아이콘 확장, 사이드바 순서·노트북 이름 변경** (2026-12-02, 브랜치 `feat/sidebar-iphone-polish`, 기존 `feat/prayer-topics` 잔여 7커밋 이식)
   - 기도 응답: 체크박스 바운스 + 따뜻한 빛 확산 + 성공 햅틱(Reduce Motion은 햅틱·심볼 교체만), 기도중↔응답 목록 전환 페이드, 응답 색을 `JournalTheme.brandPrimary`로 통일.
