@@ -1,3 +1,4 @@
+import AuthenticationServices
 import JournalDomain
 import JournalGroups
 import PilgrimAPI
@@ -12,6 +13,7 @@ import AppKit
 /// Settings → AI 연동 (Gemini MCP): opt-in one-way mirror controls by kind and notebook,
 /// endpoint URL copy for Gemini web/mobile, connected OAuth clients, and server-mirror purge.
 struct MCPSettingsView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @EnvironmentObject private var appModel: AppModel
     @ObservedObject var groups: GroupsController
     @ObservedObject var coordinator: MCPSyncCoordinator
@@ -52,8 +54,16 @@ struct MCPSettingsView: View {
         .formStyle(.grouped)
         #endif
         .task {
+            if groups.accountState == .unknown {
+                await groups.loadAccount()
+            }
             if groups.accountState.hasServerSession {
                 await coordinator.loadStatus()
+            }
+        }
+        .onChange(of: groups.accountState) { _, state in
+            if state.hasServerSession {
+                Task { await coordinator.loadStatus() }
             }
         }
         .confirmationDialog(
@@ -88,6 +98,29 @@ struct MCPSettingsView: View {
             Text("AI 연동을 사용하려면 먼저 Apple 계정으로 Pilgrim 서버에 로그인해 주세요. 무료 사용자도 모두 이용할 수 있습니다.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
+            if groups.usesDevelopmentSignIn {
+                Button("개발용 계정으로 로그인") {
+                    Task { await groups.signInWithApple() }
+                }
+                .disabled(groups.isSigningIn)
+            } else {
+                SignInWithAppleButton(.continue) { request in
+                    groups.prepareAppleButtonRequest(request)
+                } onCompletion: { result in
+                    Task { await groups.finishAppleButtonSignIn(result) }
+                }
+                .signInWithAppleButtonStyle(colorScheme == .dark ? .white : .black)
+                .frame(height: 44)
+                .disabled(groups.isSigningIn)
+            }
+            if groups.isSigningIn {
+                ProgressView()
+            }
+            if let message = groups.signInMessage {
+                Label(message, systemImage: "exclamationmark.triangle")
+                    .font(.caption)
+                    .foregroundStyle(.red)
+            }
         }
     }
 

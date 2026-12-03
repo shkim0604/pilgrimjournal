@@ -116,6 +116,29 @@ enum GroupsFeature {
         }
     }
 
+    /// The server client for opt-in AI(Gemini) MCP sync — available in Release builds even while
+    /// the private groups UI remains gated behind `GroupsFeature.isEnabled`.
+    static func mcpAPIFactory(
+        environment: [String: String] = ProcessInfo.processInfo.environment,
+        isDebugBuild: Bool = isDebugBuild,
+        isHostedByTests: Bool = isHostedByTests,
+        credentialStore: any GroupCredentialStoring = GroupKeychainCredentialStore()
+    ) -> APIFactory {
+        switch clientChoice(
+            environment: environment, isDebugBuild: isDebugBuild,
+            isHostedByTests: isHostedByTests)
+        {
+        case .preview:
+            return { _ in PreviewGroupAPI() }
+        case .live(let configuration):
+            return { account in
+                URLSessionGroupAPI(
+                    configuration: configuration, credentialStore: credentialStore,
+                    credentialAccount: account)
+            }
+        }
+    }
+
     /// The live client account deletion uses (`GroupAccountErasure`). It talks to the same
     /// server as the sessions; with the preview client there is no stored session, so the
     /// deletion step finds nothing to do.
