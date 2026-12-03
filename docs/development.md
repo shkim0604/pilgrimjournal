@@ -624,6 +624,13 @@ iCloud Drive가 동기화하는 폴더(예: "데스크탑 및 문서 폴더" 동
 
 ### 절차
 
+> **CLI 원커맨드 실행**: 아래 1–5단계를 자동화한 [`scripts/release-testflight.sh`](../scripts/release-testflight.sh)를 사용할 수 있다.
+> ```sh
+> ./scripts/release-testflight.sh --bump                  # check.sh + 빌드번호 +1 + iOS/macOS 아카이브 & TestFlight 업로드
+> ./scripts/release-testflight.sh --dry-run --platform iOS # 업로드 없이 iOS 아카이브·버전 검증만
+> ```
+> App Store Connect API 키(`.p8`)를 `~/.config/pilgrim-release/env` (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_PATH`)에 두면 Xcode 계정 없이 헤드리스 업로드가 동작한다.
+
 0. **`docs/known-issues.md`의 릴리스 게이트를 먼저 통과한다.** 편집기 입력이
    씹히는 문제가 반복해서 되살아나고 있고, 자동화 테스트가 잡지 못한다.
    긴 기록에서 Release 빌드로 타이핑을 확인하지 않은 채 올리지 않는다.
