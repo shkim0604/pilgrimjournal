@@ -153,8 +153,13 @@ final class AppModel: ObservableObject {
     /// The private groups, set while `GroupsFeature` is on. Groups live on the group server,
     /// so unlike `familySharing` this does not depend on the iCloud scope.
     var groups: GroupsController? {
-        didSet { connectGroupPrayerLinks() }
+        didSet {
+            connectGroupPrayerLinks()
+            connectMCPSync()
+        }
     }
+    /// Opt-in one-way mirror coordinator for remote AI(Gemini) MCP access.
+    var mcpSync: MCPSyncCoordinator?
     /// Which posted group prayer lines came from which prayer-note topics.
     var groupPrayerLinks: GroupPrayerLinkStore
     /// The latest answered-mark push to the group server; each one waits for the one before.

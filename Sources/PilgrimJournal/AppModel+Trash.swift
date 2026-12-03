@@ -24,6 +24,7 @@ extension AppModel {
             markLocalMutation()
             refreshTrash()
             refresh()
+            notifyMCPSyncDeleted([entry.id])
         } catch {
             errorMessage = error.localizedDescription
         }
@@ -61,6 +62,7 @@ extension AppModel {
             endBatchSelection()
             refreshTrash()
             refresh()
+            notifyMCPSyncDeleted(Array(movedEntryIDs))
             return true
         } catch {
             if !movedEntryIDs.isEmpty {
@@ -79,6 +81,7 @@ extension AppModel {
             try repository.restoreFromTrash(entryID: entry.id, deviceID: deviceID, at: .now)
             if let restored = try repository.entry(id: entry.id) {
                 try searchIndex.upsert(restored)
+                notifyMCPSyncUpsert(restored)
             }
             markLocalMutation()
             refreshTrash()
