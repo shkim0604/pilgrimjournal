@@ -96,6 +96,13 @@ public struct AppleIdentityTokenVerifier: Sendable {
         self.allowedBundleIDs = allowedBundleIDs
     }
 
+    /// Returns a copy that accepts `audience` in addition to the existing bundle IDs (used for
+    /// Sign in with Apple on the web, where `aud` is the Services ID).
+    public func allowingAudience(_ audience: String) -> AppleIdentityTokenVerifier {
+        AppleIdentityTokenVerifier(
+            cache: cache, allowedBundleIDs: allowedBundleIDs.union([audience]))
+    }
+
     public func verify(
         identityToken: String, bundleID: String, rawNonce: String, now: Date = Date()
     ) async throws -> AppleIdentity {

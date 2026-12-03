@@ -161,11 +161,14 @@ enum PilgrimMigrations {
             CreateJobTables(),
             RenamePrayerItemWho(),
             CreatePrayerItemAnswers(),
+            CreateMCPTables(),
         ]
     }
 
     /// Every table the migrations create, children first (tests truncate them between cases).
     static let tables: [String] = [
+        "mcp_oauth_tokens", "mcp_oauth_codes", "mcp_oauth_auth_requests", "mcp_oauth_clients",
+        "mcp_entries", "mcp_kind_catalog", "mcp_settings",
         "worker_heartbeat", "daily_report_log", "push_outbox",
         "moderation_log", "reports", "blocks", "hides",
         "media_file_deletions", "reactions", "comments", "stickers", "media", "post_extensions",
