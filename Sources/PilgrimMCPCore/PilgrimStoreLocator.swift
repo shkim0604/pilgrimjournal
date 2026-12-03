@@ -40,7 +40,15 @@ public struct PilgrimStoreLocator: Sendable {
 
     private let homeDirectory: URL
 
-    public init(homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser) {
+    public static var defaultHomeDirectory: URL {
+        #if os(macOS)
+        FileManager.default.homeDirectoryForCurrentUser
+        #else
+        URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+        #endif
+    }
+
+    public init(homeDirectory: URL = PilgrimStoreLocator.defaultHomeDirectory) {
         self.homeDirectory = homeDirectory
     }
 
