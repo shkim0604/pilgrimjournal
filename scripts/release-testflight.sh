@@ -21,6 +21,7 @@ ENV_FILE="${PILGRIM_RELEASE_ENV:-$HOME/.config/pilgrim-release/env}"
 PLATFORM_ARG="all"
 BUMP_MODE="none"
 TARGET_BUILD=""
+TARGET_VERSION=""
 SKIP_CHECK=0
 DRY_RUN=0
 
@@ -30,6 +31,7 @@ usage() {
   ./scripts/release-testflight.sh [옵션]
 
 옵션:
+  --version <X.Y.Z>       MARKETING_VERSION을 X.Y.Z로 지정 (Debug/Release 모두)
   --bump                  CURRENT_PROJECT_VERSION을 +1 올림 (Debug/Release 모두)
   --build <N>             CURRENT_PROJECT_VERSION을 N으로 지정 (Debug/Release 모두)
   --platform <p>          iOS | macOS | all (기본값: all)
@@ -48,6 +50,11 @@ EOF
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --version)
+            [[ $# -ge 2 ]] || { echo "--version 값이 필요합니다." >&2; exit 1; }
+            TARGET_VERSION="$2"
+            shift 2
+            ;;
         --bump)
             BUMP_MODE="increment"
             shift
@@ -116,6 +123,20 @@ fi
 if ! [[ "$TARGET_BUILD" =~ ^[0-9]+$ ]]; then
     echo "빌드 번호는 양의 정수여야 합니다: $TARGET_BUILD" >&2
     exit 1
+fi
+
+if [[ -n "$TARGET_VERSION" ]]; then
+    echo "마케팅 버전 변경: → $TARGET_VERSION"
+    python3 -c '
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+target = sys.argv[2]
+text = path.read_text(encoding="utf-8")
+updated, count = re.subn(r"(MARKETING_VERSION = )[0-9.]+;", rf"\g<1>{target};", text)
+assert count >= 2, f"Expected >=2 MARKETING_VERSION entries, got {count}"
+path.write_text(updated, encoding="utf-8")
+print(f"MARKETING_VERSION 업데이트 완료 ({count}곳)")
+' "$PBXPROJ" "$TARGET_VERSION"
 fi
 
 if [[ "$TARGET_BUILD" != "$CURRENT" ]]; then
@@ -206,6 +227,20 @@ for platform in "${PLATFORMS[@]}"; do
 done
 
 echo "=== 완료 (build $TARGET_BUILD) ==="
+if [[ -n "$TARGET_VERSION" ]]; then
+    echo "마케팅 버전 변경: → $TARGET_VERSION"
+    python3 -c '
+import pathlib, re, sys
+path = pathlib.Path(sys.argv[1])
+target = sys.argv[2]
+text = path.read_text(encoding="utf-8")
+updated, count = re.subn(r"(MARKETING_VERSION = )[0-9.]+;", rf"\g<1>{target};", text)
+assert count >= 2, f"Expected >=2 MARKETING_VERSION entries, got {count}"
+path.write_text(updated, encoding="utf-8")
+print(f"MARKETING_VERSION 업데이트 완료 ({count}곳)")
+' "$PBXPROJ" "$TARGET_VERSION"
+fi
+
 if [[ "$TARGET_BUILD" != "$CURRENT" ]]; then
     echo "참고: 빌드 번호 변경을 커밋하세요 → git commit -am \"build: bump TestFlight build to $TARGET_BUILD\""
 fi
