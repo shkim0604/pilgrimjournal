@@ -549,22 +549,23 @@ enum LiveMarkdownStyler {
     private static var bodyFont: UIFont {
         .preferredFont(forTextStyle: .body)
     }
+    // One step under the title field's `.largeTitle`, the same scale as
+    // `MarkdownPreviewView`, so a body `#` never competes with the title.
     private static var heading1Font: UIFont {
-        .preferredFont(forTextStyle: .largeTitle).withTraits(.traitBold)
-    }
-    private static var heading2Font: UIFont {
         .preferredFont(forTextStyle: .title1).withTraits(.traitBold)
     }
-    private static var heading3Font: UIFont {
+    private static var heading2Font: UIFont {
         .preferredFont(forTextStyle: .title2).withTraits(.traitBold)
+    }
+    private static var heading3Font: UIFont {
+        .preferredFont(forTextStyle: .title3).withTraits(.traitBold)
     }
     private static func headingFont(level: Int) -> UIFont {
         switch level {
         case 1: heading1Font
         case 2: heading2Font
         case 3: heading3Font
-        case 4: .preferredFont(forTextStyle: .title3).withTraits(.traitBold)
-        case 5: .preferredFont(forTextStyle: .headline)
+        case 4: .preferredFont(forTextStyle: .headline)
         default: .preferredFont(forTextStyle: .subheadline).withTraits(.traitBold)
         }
     }

@@ -45,6 +45,8 @@ enum JournalTheme {
     static let inkSecondary = Color(lightHex: 0x66706A, darkHex: 0xAEB8B1)
     static let separator = Color(lightHex: 0xDCE3DD, darkHex: 0x34413B)
     static let selection = Color(lightHex: 0xDDEBE5, darkHex: 0x29483F)
+    /// Error text on paper; system red falls under 4.5:1 at caption size.
+    static let danger = Color(lightHex: 0xB3261E, darkHex: 0xFF8A80)
 
     static func color(for token: KindColorToken) -> Color {
         switch token {
@@ -56,6 +58,14 @@ enum JournalTheme {
         case .stone: Color(lightHex: 0x68716C, darkHex: 0xAAB3AE)
         case .teal: Color(lightHex: 0x3F7A78, darkHex: 0x86C2BF)
         case .rose: Color(lightHex: 0x9C5574, darkHex: 0xD99BB8)
+        case .olive: Color(lightHex: 0x6B6E2F, darkHex: 0xBBBE7C)
+        case .forest: Color(lightHex: 0x3D6A47, darkHex: 0x86BB91)
+        case .ocean: Color(lightHex: 0x386C9C, darkHex: 0x88B5DF)
+        case .indigo: Color(lightHex: 0x4A5592, darkHex: 0xA0A9DB)
+        case .plum: Color(lightHex: 0x7B4C85, darkHex: 0xC69CCD)
+        case .coral: Color(lightHex: 0xA6513B, darkHex: 0xE89C88)
+        case .wine: Color(lightHex: 0x873D4A, darkHex: 0xD6909B)
+        case .umber: Color(lightHex: 0x765639, darkHex: 0xC6A485)
         }
     }
 
@@ -105,33 +115,12 @@ struct JournalSidebarItem: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: JournalTheme.Spacing.medium) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 18, weight: .medium))
-                    .foregroundStyle(accent)
-                    .frame(width: 22)
-                    .accessibilityHidden(true)
-                Text(title)
-                    .foregroundStyle(JournalTheme.ink)
-                    .fontWeight(isSelected ? .semibold : .regular)
-                Spacer(minLength: JournalTheme.Spacing.small)
-                if isSelected {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundStyle(JournalTheme.brandPrimary)
-                        .accessibilityHidden(true)
-                }
-            }
-            .padding(.horizontal, JournalTheme.Spacing.medium)
-            .padding(.vertical, 9)
-            .contentShape(Rectangle())
-            .background {
-                RoundedRectangle(
-                    cornerRadius: JournalTheme.Radius.medium,
-                    style: .continuous
-                )
-                .fill(isSelected ? JournalTheme.selection : .clear)
-            }
+            JournalSidebarItemLabel(
+                title: title,
+                systemImage: systemImage,
+                accent: accent,
+                isSelected: isSelected
+            )
         }
         .buttonStyle(.plain)
         .journalFocusStyle(cornerRadius: JournalTheme.Radius.medium)
@@ -139,6 +128,45 @@ struct JournalSidebarItem: View {
         .listRowBackground(Color.clear)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
+    }
+}
+
+/// Visual content of a sidebar row, shared between `JournalSidebarItem` and
+/// `SidebarReorderableRows` (which manages its own tap and drag gestures).
+struct JournalSidebarItemLabel: View {
+    let title: String
+    let systemImage: String
+    let accent: Color
+    let isSelected: Bool
+
+    var body: some View {
+        HStack(spacing: JournalTheme.Spacing.medium) {
+            Image(systemName: systemImage)
+                .font(.system(size: 18, weight: .medium))
+                .foregroundStyle(accent)
+                .frame(width: 22)
+                .accessibilityHidden(true)
+            Text(title)
+                .foregroundStyle(JournalTheme.ink)
+                .fontWeight(isSelected ? .semibold : .regular)
+            Spacer(minLength: JournalTheme.Spacing.small)
+            if isSelected {
+                Image(systemName: "checkmark")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundStyle(JournalTheme.brandPrimary)
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.horizontal, JournalTheme.Spacing.medium)
+        .padding(.vertical, 9)
+        .contentShape(Rectangle())
+        .background {
+            RoundedRectangle(
+                cornerRadius: JournalTheme.Radius.medium,
+                style: .continuous
+            )
+            .fill(isSelected ? JournalTheme.selection : .clear)
+        }
     }
 }
 
@@ -224,6 +252,64 @@ enum EditorSaveState: Equatable {
         case .failed: "exclamationmark.triangle"
         }
     }
+
+    var failureMessage: String? {
+        if case let .failed(message) = self { return message }
+        return nil
+    }
+}
+
+/// The editor's save status as a caption in its metadata line, not a pill in
+/// a toolbar button's slot. A failure names its cause and offers the retry.
+struct SaveStatusCaption: View {
+    let state: EditorSaveState
+    var lastSavedAt: Date?
+    let retry: () -> Void
+
+    var body: some View {
+        if let message = state.failureMessage {
+            HStack(alignment: .firstTextBaseline, spacing: JournalTheme.Spacing.small) {
+                Label(
+                    String(localized: "저장하지 못했습니다: \(message)"),
+                    systemImage: state.systemImage
+                )
+                .foregroundStyle(JournalTheme.danger)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Button("다시 시도", action: retry)
+                    .fontWeight(.semibold)
+                    .buttonStyle(.borderless)
+            }
+            .font(.caption)
+        } else {
+            Label(savedText, systemImage: state.systemImage)
+                .font(.caption)
+                .foregroundStyle(JournalTheme.inkSecondary)
+        }
+    }
+
+    private var savedText: String {
+        guard state == .saved, let lastSavedAt else { return state.label }
+        let time = lastSavedAt.formatted(date: .omitted, time: .shortened)
+        return String(localized: "저장됨 · \(time)")
+    }
+}
+
+/// A type-specific field with its name kept above it, so a filled-in value
+/// still says what it is once the placeholder is gone.
+struct LabeledMetadataField: View {
+    let label: LocalizedStringKey
+    @Binding var text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(label)
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(JournalTheme.inkSecondary)
+                .accessibilityHidden(true)
+            TextField(label, text: $text)
+                .journalMetadataField()
+        }
+    }
 }
 
 struct StatusPill: View {
@@ -236,14 +322,17 @@ struct StatusPill: View {
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
             .background(stateColor.opacity(0.10), in: Capsule())
-            .accessibilityLabel(state.label)
+            .help(state.failureMessage ?? "")
+            .accessibilityLabel(
+                state.failureMessage.map { "\(state.label): \($0)" } ?? state.label
+            )
     }
 
     private var stateColor: Color {
         switch state {
         case .saved: JournalTheme.brandPrimary
         case .saving: JournalTheme.inkSecondary
-        case .failed: .red
+        case .failed: JournalTheme.danger
         }
     }
 }

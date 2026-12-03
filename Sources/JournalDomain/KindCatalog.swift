@@ -2,8 +2,16 @@ import Foundation
 
 public enum KindColorToken: String, Codable, CaseIterable, Sendable {
     // Order is fixed: the first seven are the colors of the seven built-in kinds, in
-    // `BuiltInKind.allCases` order (teal is scrap's).
+    // `BuiltInKind.allCases` order (teal is scrap's). New colours go at the end.
     case amber, sage, slate, clay, iris, stone, teal, rose
+    case olive, forest, ocean, indigo, plum, coral, wine, umber
+
+    /// A colour this build does not know (added by a newer version on another
+    /// device) reads as stone instead of failing the whole catalog.
+    public init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = KindColorToken(rawValue: raw) ?? .stone
+    }
 }
 
 public enum KindIconCatalog {
@@ -14,10 +22,28 @@ public enum KindIconCatalog {
         "tray", "bookmark",
     ]
 
+    /// Every symbol must exist on iOS 17 / macOS 14 (SF Symbols 5). New ones
+    /// go at the end, so existing picks keep their place in the picker.
+    /// ("cross" is left out on purpose: SF Symbols draws it as a rounded
+    /// plus that reads as first aid, not as a Christian cross.)
     public static let symbols: [String] =
         builtInSymbols + [
             "tag", "heart", "star", "leaf", "sun.max", "moon", "flame", "music.note",
             "person.2", "house", "briefcase", "graduationcap", "lightbulb", "calendar",
+            // Faith and devotion
+            "bird", "sparkles", "crown", "hands.clap", "sunrise", "moon.stars",
+            "rainbow", "drop", "infinity",
+            // Reading, writing and study (`bookmark` is already in `builtInSymbols`)
+            "book", "text.book.closed", "doc.text", "checklist", "pencil",
+            "highlighter", "quote.bubble", "bubble.left.and.bubble.right",
+            "brain.head.profile",
+            // People and places
+            "person", "person.3", "figure.2.and.child.holdinghands", "building.columns",
+            "globe.asia.australia", "map", "airplane", "figure.walk", "mountain.2", "tree",
+            // Daily life
+            "gift", "bell", "envelope", "camera", "photo", "headphones", "guitars",
+            "pianokeys", "fork.knife", "cup.and.saucer", "heart.text.square", "stethoscope",
+            "dumbbell", "pawprint", "hourglass", "flag", "trophy", "target",
         ]
 
     public static func displaySymbol(for token: String) -> String {

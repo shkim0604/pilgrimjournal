@@ -77,6 +77,10 @@ xcrun simctl io booted screenshot /tmp/editor-long.png
 `simctl`은 터치·키 입력을 넣지 못하므로 **레이아웃까지만** 확인된다. 실제 스크롤
 동작과 "긴 글 끝에서 타이핑할 때 커서가 따라오는지"는 실기기에서 봐야 한다.
 
+`PILGRIM_VISUAL_TEST_SCREEN=sidebar-long`은 유형 5개와 노트북 12개를 더 만든다.
+사이드바의 유형·노트북 섹션이 각자 6.5행 높이에서 멈추고 그 안에서 스크롤되는지,
+그 아래 "노트북 추가"와 설정 행이 바로 보이는지 확인하는 용도다 (2026-11-11 추가).
+
 ## Scripted simulator matrix (2026-08-11)
 
 `scripts/capture_ios_screens.sh`가 `PILGRIM_VISUAL_TESTING=1`로 앱을 띄우고

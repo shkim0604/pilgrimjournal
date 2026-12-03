@@ -246,8 +246,20 @@ final class KindCatalogTests: XCTestCase {
     func testIconFallback() {
         XCTAssertEqual(KindIconCatalog.displaySymbol(for: "nope"), "tag")
         XCTAssertEqual(KindIconCatalog.displaySymbol(for: "heart"), "heart")
-        XCTAssertEqual(KindIconCatalog.symbols.count, 21)
+        XCTAssertEqual(KindIconCatalog.symbols.count, 67)
+        XCTAssertEqual(Set(KindIconCatalog.symbols).count, KindIconCatalog.symbols.count)
+        // Existing picks keep their place: new symbols are only appended.
+        XCTAssertEqual(KindIconCatalog.symbols[7], "tag")
+        XCTAssertEqual(KindIconCatalog.symbols[20], "calendar")
         XCTAssertEqual(KindIconCatalog.displaySymbol(for: "bookmark"), "bookmark")
+    }
+
+    func testUnknownColorFromNewerVersionDecodesAsStone() throws {
+        let json = Data(#"["teal","glitter"]"#.utf8)
+        let decoded = try JSONDecoder().decode([KindColorToken].self, from: json)
+        XCTAssertEqual(decoded, [.teal, .stone])
+        XCTAssertEqual(
+            try JSONEncoder().encode(KindColorToken.coral), Data(#""coral""#.utf8))
     }
 
     func testErrorDescriptions() {

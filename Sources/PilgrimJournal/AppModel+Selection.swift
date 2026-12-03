@@ -92,10 +92,74 @@ extension AppModel {
         deletedNotebookNames.removeAll {
             $0.caseInsensitiveCompare(normalized) == .orderedSame
         }
-        notebooks.append(normalized)
-        notebooks.sort { $0.localizedStandardCompare($1) == .orderedAscending }
+        notebooks = arrangedNotebooks(notebooks + [normalized])
         persistNotebookCatalog()
         return normalized
+    }
+
+    /// Renames a notebook and moves its entries to the new name, keeping the
+    /// notebook's place in the list. Refuses a name another notebook already
+    /// uses (ignoring case); changing only the case is allowed.
+    @discardableResult
+    func renameNotebook(_ oldName: String, to newName: String) -> String? {
+        guard
+            let notebook = notebooks.first(where: {
+                $0.caseInsensitiveCompare(oldName) == .orderedSame
+            })
+        else { return nil }
+        guard let normalized = NotebookTagCodec.normalizedName(newName) else {
+            errorMessage = String(localized: "노트북 이름을 입력해 주세요.")
+            return nil
+        }
+        guard normalized != notebook else { return notebook }
+        let isCaseOnlyChange = normalized.caseInsensitiveCompare(notebook) == .orderedSame
+        guard isCaseOnlyChange || !Self.containsNotebook(normalized, in: notebooks) else {
+            errorMessage = String(localized: "이미 있는 노트북 이름입니다.")
+            return nil
+        }
+
+        do {
+            try reassignEntries(inNotebook: notebook, to: normalized)
+        } catch {
+            errorMessage = error.localizedDescription
+            return nil
+        }
+
+        if let index = notebooks.firstIndex(of: notebook) {
+            notebooks[index] = normalized
+        }
+        notebooks = arrangedNotebooks(notebooks)
+        deletedNotebookNames.removeAll {
+            $0.caseInsensitiveCompare(normalized) == .orderedSame
+        }
+        // Remember the old name as deleted so another device's catalog does
+        // not bring it back. Not for a case-only change: names match without
+        // case, so that would hide the renamed notebook too.
+        if !isCaseOnlyChange, !Self.containsNotebook(notebook, in: deletedNotebookNames) {
+            deletedNotebookNames.append(notebook)
+        }
+        if selectedNotebookName?.caseInsensitiveCompare(notebook) == .orderedSame {
+            selectedNotebookName = normalized
+        }
+        if newEntryNotebookName?.caseInsensitiveCompare(notebook) == .orderedSame {
+            newEntryNotebookName = normalized
+        }
+        persistNotebookCatalog()
+        markLocalMutation()
+        refresh()
+        return normalized
+    }
+
+    /// Puts the notebooks in the order the user arranged. `ordered` must hold
+    /// the same notebooks (ignoring case); anything else is ignored.
+    func reorderNotebooks(_ ordered: [String]) {
+        guard ordered != notebooks, ordered.count == notebooks.count,
+            ordered.allSatisfy({ Self.containsNotebook($0, in: notebooks) }),
+            notebooks.allSatisfy({ Self.containsNotebook($0, in: ordered) })
+        else { return }
+        notebooks = ordered
+        notebookOrderUpdatedAt = .now
+        persistNotebookCatalog()
     }
 
     @discardableResult
@@ -107,29 +171,7 @@ extension AppModel {
         else { return false }
 
         do {
-            var cursor: JournalTimelineCursor?
-            repeat {
-                let page = try repository.page(
-                    kind: nil,
-                    includeDeleted: false,
-                    after: cursor,
-                    limit: 500
-                )
-                for entry in page.entries
-                where entry.notebookName?
-                    .caseInsensitiveCompare(notebook) == .orderedSame
-                {
-                    var draft = entry.draft
-                    draft.notebookName = nil
-                    let updated = try repository.save(
-                        draft,
-                        deviceID: deviceID,
-                        at: .now
-                    )
-                    try searchIndex.upsert(updated)
-                }
-                cursor = page.nextCursor
-            } while cursor != nil
+            try reassignEntries(inNotebook: notebook, to: nil)
 
             forgetNotebook(notebook)
             markLocalMutation()
@@ -140,6 +182,31 @@ extension AppModel {
             errorMessage = error.localizedDescription
             return false
         }
+    }
+
+    /// Moves every entry in `notebook` to `target` (nil: no notebook). The
+    /// open editor is saved first and told to reload the moved entries, so
+    /// it never writes the old notebook back.
+    private func reassignEntries(inNotebook notebook: String, to target: String?) throws {
+        flushOpenEditor()
+        var moved: [JournalEntryRecord] = []
+        var cursor: JournalTimelineCursor?
+        repeat {
+            let page = try repository.page(
+                kind: nil,
+                includeDeleted: false,
+                after: cursor,
+                limit: 500
+            )
+            for entry in page.entries
+            where entry.notebookName?.caseInsensitiveCompare(notebook) == .orderedSame {
+                var draft = entry.draft
+                draft.notebookName = target
+                moved.append(try repository.save(draft, deviceID: deviceID, at: .now))
+            }
+            cursor = page.nextCursor
+        } while cursor != nil
+        try applyMovedEntries(moved)
     }
 
     /// Drops a notebook name from the catalog (and keeps it from coming back from
@@ -332,7 +399,7 @@ extension AppModel {
         {
             merged.append(name)
         }
-        merged.sort { $0.localizedStandardCompare($1) == .orderedAscending }
+        merged = arrangedNotebooks(merged)
         guard merged != notebooks else { return }
         notebooks = merged
         persistNotebookCatalog()
@@ -349,6 +416,11 @@ extension AppModel {
             deletedNotebookNames,
             forKey: Self.deletedNotebookDefaultsKey
         )
+        if let notebookOrderUpdatedAt {
+            let stamp = notebookOrderUpdatedAt.timeIntervalSince1970
+            notebookDefaults.set(stamp, forKey: Self.notebookOrderUpdatedAtKey)
+            notebookCloudStore?.set(stamp, forKey: Self.notebookOrderUpdatedAtKey)
+        }
         notebookCloudStore?.synchronize()
     }
 
@@ -356,24 +428,71 @@ extension AppModel {
         guard let notebookCloudStore else { return }
         notebookCloudStore.synchronize()
         let previousDeletedNotebookNames = deletedNotebookNames
+        let previousOrderUpdatedAt = notebookOrderUpdatedAt
         deletedNotebookNames = Self.mergedNotebookNames(
             deletedNotebookNames,
             notebookCloudStore.array(forKey: Self.deletedNotebookDefaultsKey)
                 as? [String] ?? []
         )
-        let merged = Self.mergedNotebookNames(
-            notebooks,
-            notebookCloudStore.array(forKey: Self.notebookDefaultsKey)
-                as? [String] ?? []
-        ).filter { !Self.containsNotebook($0, in: deletedNotebookNames) }
+        let order = Self.mergedNotebookOrder(
+            local: notebooks,
+            localUpdatedAt: notebookOrderUpdatedAt,
+            cloud: notebookCloudStore.array(forKey: Self.notebookDefaultsKey)
+                as? [String] ?? [],
+            cloudUpdatedAt: Self.storedDate(
+                notebookCloudStore.object(forKey: Self.notebookOrderUpdatedAtKey)
+            )
+        )
+        let merged = order.names.filter {
+            !Self.containsNotebook($0, in: deletedNotebookNames)
+        }
+        notebookOrderUpdatedAt = order.updatedAt
         guard
             merged != notebooks
                 || previousDeletedNotebookNames != deletedNotebookNames
+                || previousOrderUpdatedAt != notebookOrderUpdatedAt
         else {
             return
         }
         notebooks = merged
         persistNotebookCatalog()
+    }
+
+    /// Keeps the user's arrangement once there is one; until then the list
+    /// stays sorted by name.
+    private func arrangedNotebooks(_ names: [String]) -> [String] {
+        guard notebookOrderUpdatedAt == nil else { return names }
+        return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
+    /// Merges this device's notebook list with the iCloud copy. The side whose
+    /// arrangement is newer keeps its order and the other side's extra names
+    /// follow it; a tie keeps the local order. While neither side has been
+    /// arranged by hand, the result is sorted by name as before.
+    nonisolated static func mergedNotebookOrder(
+        local: [String],
+        localUpdatedAt: Date?,
+        cloud: [String],
+        cloudUpdatedAt: Date?
+    ) -> (names: [String], updatedAt: Date?) {
+        let cloudIsNewer =
+            (cloudUpdatedAt ?? .distantPast) > (localUpdatedAt ?? .distantPast)
+        let updatedAt = cloudIsNewer ? cloudUpdatedAt : localUpdatedAt
+        var names: [String] = []
+        for name in cloudIsNewer ? cloud + local : local + cloud {
+            guard let normalized = NotebookTagCodec.normalizedName(name),
+                !containsNotebook(normalized, in: names)
+            else { continue }
+            names.append(normalized)
+        }
+        if updatedAt == nil {
+            names.sort { $0.localizedStandardCompare($1) == .orderedAscending }
+        }
+        return (names, updatedAt)
+    }
+
+    static func storedDate(_ value: Any?) -> Date? {
+        (value as? Double).map(Date.init(timeIntervalSince1970:))
     }
 
     static func mergedNotebookNames(
@@ -393,7 +512,7 @@ extension AppModel {
         }
     }
 
-    static func containsNotebook(
+    nonisolated static func containsNotebook(
         _ name: String,
         in names: [String]
     ) -> Bool {

@@ -702,6 +702,20 @@ struct PilgrimJournalApp: App {
             ) {
                 appModel.beginEditing(record)
             }
+        case "sidebar-long":
+            // More kinds and notebooks than a sidebar section shows, so each
+            // section has to stop at its bounded height and scroll inside.
+            let extraKinds = ["가정예배", "설교노트", "큐티", "감사일기", "선교편지"]
+            for (index, name) in extraKinds.enumerated() {
+                _ = try? appModel.createKind(
+                    name: name,
+                    colorToken: KindColorToken.allCases[index % KindColorToken.allCases.count],
+                    iconToken: KindIconCatalog.symbols[6 + index]
+                )
+            }
+            for index in 1...12 {
+                _ = appModel.createNotebook(named: "노트북 \(index)")
+            }
         default:
             break
         }

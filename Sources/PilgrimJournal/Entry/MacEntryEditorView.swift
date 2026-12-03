@@ -382,18 +382,14 @@ struct InlineEntryEditorView: View {
             PrayerTopicChecklistEditor(
                 topics: prayerTopicsBinding, categories: prayerCategoriesBinding)
         case .bibleStudy?:
-            TextField("성경 구절", text: optionalBinding(\.scriptureReference))
-                .journalMetadataField()
+            LabeledMetadataField(label: "성경 구절", text: optionalBinding(\.scriptureReference))
         case .reading?:
-            HStack {
-                TextField("책 제목", text: optionalBinding(\.bookTitle))
-                    .journalMetadataField()
-                TextField("저자", text: optionalBinding(\.bookAuthor))
-                    .journalMetadataField()
+            HStack(alignment: .top) {
+                LabeledMetadataField(label: "책 제목", text: optionalBinding(\.bookTitle))
+                LabeledMetadataField(label: "저자", text: optionalBinding(\.bookAuthor))
             }
         case .diary?:
-            TextField("오늘의 기분", text: optionalBinding(\.mood))
-                .journalMetadataField()
+            LabeledMetadataField(label: "오늘의 기분", text: optionalBinding(\.mood))
         case .memo?:
             EmptyView()
         default:

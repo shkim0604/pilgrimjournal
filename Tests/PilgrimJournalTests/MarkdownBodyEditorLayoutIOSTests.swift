@@ -25,7 +25,7 @@ final class MarkdownBodyEditorLayoutIOSTests: XCTestCase {
         let (host, textView) = try hostEditor(text: "")
 
         let frame = contentFrame(of: textView, in: host)
-        // The header row ("Markdown" menu) is about 30pt tall; the text view
+        // The header row (서식 menu) is about 30pt tall; the text view
         // must start right below it, not halfway down the editor area.
         XCTAssertLessThan(frame.minY, 60, "text view frame: \(frame)")
         XCTAssertGreaterThanOrEqual(frame.height, minHeight - 1, "text view frame: \(frame)")

@@ -43,7 +43,8 @@ struct AttachmentEditorSection: View {
         // The container stays even when the list is hidden: the picker,
         // camera and file importer below hang off it.
         VStack(alignment: .leading, spacing: JournalTheme.Spacing.small) {
-            if showsList {
+            // A read-only view with nothing attached has nothing to show.
+            if showsList && (allowsImport || !attachments.isEmpty) {
                 HStack {
                     Text("첨부")
                         .font(.caption.weight(.semibold))
