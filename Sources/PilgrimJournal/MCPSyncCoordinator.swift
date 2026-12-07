@@ -2,25 +2,39 @@ import Combine
 import Foundation
 import JournalDomain
 import JournalGroups
+import JournalSearch
 import PilgrimAPI
 
-/// User-selected scope for opt-in one-way AI(Gemini) MCP mirroring.
+/// User-selected scope for opt-in AI(Gemini) MCP sync (read mirror + optional AI write inbox).
 struct MCPSyncScope: Codable, Equatable, Sendable {
     var enabled: Bool
+    var allowWrite: Bool
     var allowedKindIDs: [String]
     var allowedNotebooks: [String]
     var includeUnassignedNotebook: Bool
 
     init(
         enabled: Bool = false,
+        allowWrite: Bool = true,
         allowedKindIDs: [String] = [],
         allowedNotebooks: [String] = [],
         includeUnassignedNotebook: Bool = true
     ) {
         self.enabled = enabled
+        self.allowWrite = allowWrite
         self.allowedKindIDs = allowedKindIDs
         self.allowedNotebooks = allowedNotebooks
         self.includeUnassignedNotebook = includeUnassignedNotebook
+    }
+
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        enabled = try container.decode(Bool.self, forKey: .enabled)
+        allowWrite = try container.decodeIfPresent(Bool.self, forKey: .allowWrite) ?? true
+        allowedKindIDs = try container.decode([String].self, forKey: .allowedKindIDs)
+        allowedNotebooks = try container.decode([String].self, forKey: .allowedNotebooks)
+        includeUnassignedNotebook = try container.decode(
+            Bool.self, forKey: .includeUnassignedNotebook)
     }
 
     /// Whether `entry` falls inside the user's selected AI sync scope.
@@ -150,6 +164,7 @@ final class MCPSyncCoordinator: ObservableObject {
 
             scope = MCPSyncScope(
                 enabled: status.enabled,
+                allowWrite: status.allowWrite,
                 allowedKindIDs: status.allowedKinds,
                 allowedNotebooks: status.allowedNotebooks,
                 includeUnassignedNotebook: status.includeUnassignedNotebook
@@ -176,6 +191,7 @@ final class MCPSyncCoordinator: ObservableObject {
                 let response = try await api.mcpSync(
                     MCPSyncRequest(
                         enabled: false,
+                        allowWrite: scope.allowWrite,
                         allowedKinds: scope.allowedKindIDs,
                         allowedNotebooks: scope.allowedNotebooks,
                         includeUnassignedNotebook: scope.includeUnassignedNotebook,
@@ -199,6 +215,7 @@ final class MCPSyncCoordinator: ObservableObject {
             var lastResponse = try await api.mcpSync(
                 MCPSyncRequest(
                     enabled: true,
+                    allowWrite: scope.allowWrite,
                     allowedKinds: scope.allowedKindIDs,
                     allowedNotebooks: scope.allowedNotebooks,
                     includeUnassignedNotebook: scope.includeUnassignedNotebook,
@@ -216,6 +233,7 @@ final class MCPSyncCoordinator: ObservableObject {
                 lastResponse = try await api.mcpSync(
                     MCPSyncRequest(
                         enabled: true,
+                        allowWrite: scope.allowWrite,
                         allowedKinds: scope.allowedKindIDs,
                         allowedNotebooks: scope.allowedNotebooks,
                         includeUnassignedNotebook: scope.includeUnassignedNotebook,
@@ -253,6 +271,7 @@ final class MCPSyncCoordinator: ObservableObject {
             let response = try await api.mcpSync(
                 MCPSyncRequest(
                     enabled: true,
+                    allowWrite: scope.allowWrite,
                     allowedKinds: scope.allowedKindIDs,
                     allowedNotebooks: scope.allowedNotebooks,
                     includeUnassignedNotebook: scope.includeUnassignedNotebook,
@@ -276,6 +295,7 @@ final class MCPSyncCoordinator: ObservableObject {
             let response = try await api.mcpSync(
                 MCPSyncRequest(
                     enabled: true,
+                    allowWrite: scope.allowWrite,
                     allowedKinds: scope.allowedKindIDs,
                     allowedNotebooks: scope.allowedNotebooks,
                     includeUnassignedNotebook: scope.includeUnassignedNotebook,
@@ -319,6 +339,104 @@ final class MCPSyncCoordinator: ObservableObject {
         } catch {
             errorMessage = error.localizedDescription
         }
+    }
+
+    /// Pulls pending entries created or appended by Gemini (`create_entry` / `append_to_entry`),
+    /// saves them into the local SwiftData + iCloud repository, and acknowledges them on the server.
+    @discardableResult
+    func pullInbox(
+        into repository: any JournalRepository,
+        searchIndex: JournalSearchIndex?,
+        deviceID: String,
+        ensureNotebook: (String) -> Void = { _ in }
+    ) async -> Int {
+        guard scope.enabled else { return 0 }
+        do {
+            let inbox = try await api.mcpInbox()
+            guard !inbox.operations.isEmpty else { return 0 }
+
+            var appliedIDs: [UUID] = []
+            var mutatedCount = 0
+
+            for op in inbox.operations {
+                switch op.opType {
+                case .create:
+                    if let existing = try? repository.entry(id: op.entryId), !existing.isDeleted {
+                        appliedIDs.append(op.id)
+                        continue
+                    }
+                    let kind = op.kindId.flatMap(JournalKind.init(rawValue:)) ?? .memo
+                    let details = Self.makeDomainDetails(from: op.details)
+                    var draft = JournalEntryDraft(
+                        id: op.entryId,
+                        kind: kind.isUnclassified ? .memo : kind,
+                        title: op.title ?? "",
+                        body: op.body,
+                        occurredAt: op.occurredAt ?? op.createdAt,
+                        tags: op.tags ?? [],
+                        isStarred: op.isStarred ?? false,
+                        isPinned: op.isPinned ?? false,
+                        details: details
+                    )
+                    if let nb = op.notebookName, !nb.isEmpty {
+                        ensureNotebook(nb)
+                        draft.notebookName = nb
+                    }
+                    let saved = try repository.save(draft, deviceID: deviceID, at: .now)
+                    try? searchIndex?.upsert(saved)
+                    appliedIDs.append(op.id)
+                    mutatedCount += 1
+
+                case .append:
+                    guard let existing = try? repository.entry(id: op.entryId), !existing.isDeleted
+                    else {
+                        appliedIDs.append(op.id)
+                        continue
+                    }
+                    var draft = existing.draft
+                    let trimmedExisting = draft.body.trimmingCharacters(in: .whitespacesAndNewlines)
+                    draft.body = trimmedExisting.isEmpty ? op.body : draft.body + "\n\n" + op.body
+                    let saved = try repository.save(draft, deviceID: deviceID, at: .now)
+                    try? searchIndex?.upsert(saved)
+                    appliedIDs.append(op.id)
+                    mutatedCount += 1
+                }
+            }
+
+            if !appliedIDs.isEmpty {
+                try await api.mcpAckInbox(MCPInboxAckRequest(operationIds: appliedIDs))
+            }
+            return mutatedCount
+        } catch {
+            return 0
+        }
+    }
+
+    private static func makeDomainDetails(from payload: MCPEntryDetailsPayload?) -> EntryDetails {
+        guard let payload else { return EntryDetails() }
+        let topics = payload.prayerTopics?.map { item in
+            PrayerTopic(
+                id: item.id,
+                text: item.text,
+                status: PrayerStatus(rawValue: item.status) ?? .ongoing,
+                memo: item.memo,
+                answeredAt: item.answeredAt,
+                createdAt: item.createdAt,
+                category: item.category,
+                answerOutcome: item.answerOutcome.flatMap(PrayerAnswerOutcome.init(rawValue:)),
+                answerNote: item.answerNote
+            )
+        }
+        return EntryDetails(
+            prayerStatus: payload.prayerStatus.flatMap(PrayerStatus.init(rawValue:)),
+            answeredAt: payload.answeredAt,
+            scriptureReference: payload.scriptureReference,
+            bookTitle: payload.bookTitle,
+            bookAuthor: payload.bookAuthor,
+            mood: payload.mood,
+            prayerTopics: topics,
+            prayerCategories: payload.prayerCategories
+        )
     }
 
     private func persistScope() {
@@ -368,6 +486,31 @@ extension AppModel {
         let catalog = kindCatalog
         Task {
             await mcpSync.syncEntriesDeleted(entryIDs, catalog: catalog)
+        }
+    }
+
+    func pullMCPInboxIfNeeded() async {
+        guard let mcpSync, mcpSync.scope.enabled else { return }
+        if let server = effectiveMCPServerController, server.accountState == .unknown {
+            await server.loadAccount()
+        }
+        guard effectiveMCPServerController?.accountState.hasServerSession == true else { return }
+        let applied = await mcpSync.pullInbox(
+            into: repository,
+            searchIndex: searchIndex,
+            deviceID: deviceID,
+            ensureNotebook: { [weak self] name in
+                guard let self else { return }
+                if !self.notebooks.contains(where: {
+                    $0.caseInsensitiveCompare(name) == .orderedSame
+                }) {
+                    self.createNotebook(named: name)
+                }
+            }
+        )
+        if applied > 0 {
+            markLocalMutation()
+            refresh()
         }
     }
 }

@@ -113,9 +113,9 @@ enum MCPHTTPRoutes {
             }
 
         let instructions =
-            "Pilgrim Journal(필그림 저널)의 개인 기록 중 사용자가 AI 연동을 허용한 글을 읽기 전용으로 조회하는 MCP 서버입니다. "
-            + "먼저 list_catalog로 사용 가능한 유형과 노트북 목록을 확인한 뒤, list_entries나 search_entries로 글을 찾고 "
-            + "get_entries로 전체 본문을 읽어 정리·요약하세요."
+            "Pilgrim Journal(필그림 저널)의 개인 기록 중 사용자가 AI 연동을 허용한 글을 조회·검색·요약하고, "
+            + "글 작성이 허용된 경우 새 글을 만들거나(create_entry) 기존 글 끝에 내용을 추가(append_to_entry)할 수 있는 MCP 서버입니다. "
+            + "먼저 list_catalog로 사용 가능한 유형과 노트북 목록을 확인하세요."
 
         return .object([
             "protocolVersion": .string(negotiated),
@@ -137,6 +137,13 @@ enum MCPHTTPRoutes {
             return toolError("tools/call 요청에 'name'이 없습니다.")
         }
         let args = params["arguments"] ?? .object([:])
+
+        if toolName == "create_entry" {
+            return await handleCreateEntry(userID: userID, args: args, on: db)
+        }
+        if toolName == "append_to_entry" {
+            return await handleAppendToEntry(userID: userID, args: args, on: db)
+        }
 
         let sql = try PushOutbox.sqlDatabase(db)
 
@@ -226,6 +233,13 @@ enum MCPHTTPRoutes {
             "readOnlyHint": .bool(true),
             "destructiveHint": .bool(false),
             "idempotentHint": .bool(true),
+            "openWorldHint": .bool(false),
+        ])
+
+        let writeAnnotations: MCPJSONValue = .object([
+            "readOnlyHint": .bool(false),
+            "destructiveHint": .bool(false),
+            "idempotentHint": .bool(false),
             "openWorldHint": .bool(false),
         ])
 
@@ -334,8 +348,406 @@ enum MCPHTTPRoutes {
                     ]),
                 ]),
             ]),
+            .object([
+                "name": .string("create_entry"),
+                "description": .string(
+                    "필그림 저널에 새 글을 생성합니다. 생성된 글은 즉시 조회 가능하며, 사용자가 Pilgrim 앱을 열면 기기와 iCloud 기록장에 자동 저장됩니다."
+                ),
+                "annotations": writeAnnotations,
+                "inputSchema": .object([
+                    "type": .string("object"),
+                    "required": .array([.string("body")]),
+                    "properties": .object([
+                        "kind": .object([
+                            "type": .string("string"),
+                            "description": .string(
+                                "유형 이름 또는 ID (예: 메모, 기도노트, 성경공부, 독서노트, 일기, memo, prayer, bibleStudy, reading, diary 또는 커스텀 유형 이름. 기본값: 메모)"
+                            ),
+                        ]),
+                        "title": .object([
+                            "type": .string("string"),
+                            "description": .string("글 제목"),
+                        ]),
+                        "body": .object([
+                            "type": .string("string"),
+                            "description": .string("글 본문 (Markdown 지원)"),
+                        ]),
+                        "notebook": .object([
+                            "type": .string("string"),
+                            "description": .string("저장할 노트북 이름 (선택)"),
+                        ]),
+                        "tags": .object([
+                            "type": .string("array"),
+                            "items": .object(["type": .string("string")]),
+                            "description": .string("태그 목록 (선택)"),
+                        ]),
+                        "occurred_at": .object([
+                            "type": .string("string"),
+                            "description": .string("작성 일시 (ISO-8601 또는 YYYY-MM-DD, 생략 시 현재 시각)"),
+                        ]),
+                        "is_starred": .object(["type": .string("boolean")]),
+                        "is_pinned": .object(["type": .string("boolean")]),
+                        "scripture_reference": .object([
+                            "type": .string("string"),
+                            "description": .string("성경공부 유형일 때 성경 구절 (선택)"),
+                        ]),
+                        "book_title": .object([
+                            "type": .string("string"),
+                            "description": .string("독서노트 유형일 때 책 제목 (선택)"),
+                        ]),
+                        "book_author": .object([
+                            "type": .string("string"),
+                            "description": .string("독서노트 유형일 때 저자 (선택)"),
+                        ]),
+                        "mood": .object([
+                            "type": .string("string"),
+                            "description": .string("일기 유형일 때 기분 (선택)"),
+                        ]),
+                        "prayer_topics": .object([
+                            "type": .string("array"),
+                            "items": .object([
+                                "type": .string("object"),
+                                "required": .array([.string("text")]),
+                                "properties": .object([
+                                    "text": .object(["type": .string("string")]),
+                                    "category": .object(["type": .string("string")]),
+                                    "memo": .object(["type": .string("string")]),
+                                ]),
+                            ]),
+                            "description": .string("기도노트 유형일 때 추가할 기도제목 체크리스트 항목 (선택)"),
+                        ]),
+                    ]),
+                ]),
+            ]),
+            .object([
+                "name": .string("append_to_entry"),
+                "description": .string(
+                    "기존 필그림 글(예: ToDO 노트나 진행 중인 기록)의 본문 끝에 새 텍스트를 덧붙입니다. 기존 내용은 삭제하거나 덮어쓰지 않습니다."
+                ),
+                "annotations": writeAnnotations,
+                "inputSchema": .object([
+                    "type": .string("object"),
+                    "required": .array([.string("entry_id"), .string("text")]),
+                    "properties": .object([
+                        "entry_id": .object([
+                            "type": .string("string"),
+                            "description": .string("내용을 추가할 기존 글의 UUID"),
+                        ]),
+                        "text": .object([
+                            "type": .string("string"),
+                            "description": .string("기존 본문 끝에 덧붙일 Markdown 텍스트"),
+                        ]),
+                        "separator": .object([
+                            "type": .string("string"),
+                            "description": .string("기존 본문과 새 내용 사이의 구분 문자열 (기본값: '\\n\\n')"),
+                        ]),
+                    ]),
+                ]),
+            ]),
         ]
         return .object(["tools": .array(tools)])
+    }
+
+    // MARK: - Write Tools (create_entry / append_to_entry)
+
+    private static let builtInKinds: [(id: String, name: String)] = [
+        ("prayer", "기도노트"),
+        ("bibleStudy", "성경공부"),
+        ("reading", "독서노트"),
+        ("diary", "일기"),
+        ("memo", "메모"),
+    ]
+
+    private static func verifyWriteEnabled(
+        userID: UUID, on db: any Database
+    ) async throws -> TimeZone {
+        let sql = try PushOutbox.sqlDatabase(db)
+        struct Row: Decodable {
+            var enabled: Bool
+            var allowWrite: Bool
+        }
+        let settings = try await sql.raw(
+            """
+            SELECT enabled, allow_write AS "allowWrite"
+            FROM mcp_settings
+            WHERE user_id = \(bind: userID)
+            """
+        ).first(decoding: Row.self)
+
+        guard let settings, settings.enabled else {
+            throw MCPQueryError.invalidParameter(
+                "Pilgrim 앱 설정 → AI 연동(Gemini MCP)에서 연동을 먼저 켜 주세요.")
+        }
+        guard settings.allowWrite else {
+            throw MCPQueryError.invalidParameter(
+                "Pilgrim 앱 설정 → AI 연동에서 'AI 글 작성 허용'이 꺼져 있습니다.")
+        }
+
+        struct UserRow: Decodable { var timeZone: String }
+        let tzName =
+            try await sql.raw(
+                #"SELECT time_zone AS "timeZone" FROM users WHERE id = \#(bind: userID)"#
+            ).first(decoding: UserRow.self)?.timeZone ?? "Asia/Seoul"
+        return TimeZone(identifier: tzName) ?? TimeZone(identifier: "Asia/Seoul")!
+    }
+
+    private static func resolveWritableKind(
+        raw: String?, userID: UUID, on db: any Database
+    ) async throws -> (id: String, name: String) {
+        let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if trimmed.isEmpty {
+            return ("memo", "메모")
+        }
+        let norm = RemoteMCPQueryEngine.normalize(trimmed)
+
+        let sql = try PushOutbox.sqlDatabase(db)
+        struct CatalogRow: Decodable {
+            var kindId: String
+            var name: String
+        }
+        let catalog = try await sql.raw(
+            """
+            SELECT kind_id AS "kindId", name
+            FROM mcp_kind_catalog
+            WHERE user_id = \(bind: userID)
+            """
+        ).all(decoding: CatalogRow.self)
+
+        for item in catalog {
+            if RemoteMCPQueryEngine.normalize(item.kindId) == norm
+                || RemoteMCPQueryEngine.normalize(item.name) == norm
+            {
+                return (item.kindId, item.name)
+            }
+        }
+        for builtIn in builtInKinds {
+            if RemoteMCPQueryEngine.normalize(builtIn.id) == norm
+                || RemoteMCPQueryEngine.normalize(builtIn.name) == norm
+            {
+                return builtIn
+            }
+        }
+        return ("memo", "메모")
+    }
+
+    private static func handleCreateEntry(
+        userID: UUID, args: MCPJSONValue, on db: any Database
+    ) async -> MCPJSONValue {
+        do {
+            let timeZone = try await verifyWriteEnabled(userID: userID, on: db)
+            let title = (args["title"]?.stringValue ?? "").trimmingCharacters(
+                in: .whitespacesAndNewlines)
+            let body = (args["body"]?.stringValue ?? "").trimmingCharacters(
+                in: .whitespacesAndNewlines)
+            guard body.count <= 100_000 else {
+                throw MCPQueryError.invalidParameter("본문은 최대 100,000자까지 작성할 수 있습니다.")
+            }
+
+            let rawTopics = args["prayer_topics"]?.arrayValue ?? []
+            let prayerTopics: [MCPPrayerTopicPayload]? =
+                rawTopics.isEmpty
+                ? nil
+                : rawTopics.compactMap { item -> MCPPrayerTopicPayload? in
+                    guard
+                        let text = item["text"]?.stringValue?.trimmingCharacters(
+                            in: .whitespacesAndNewlines), !text.isEmpty
+                    else { return nil }
+                    return MCPPrayerTopicPayload(
+                        id: UUID(),
+                        text: text,
+                        status: "ongoing",
+                        memo: item["memo"]?.stringValue,
+                        createdAt: Date(),
+                        category: item["category"]?.stringValue
+                    )
+                }
+
+            guard !title.isEmpty || !body.isEmpty || (prayerTopics?.isEmpty == false) else {
+                throw MCPQueryError.missingParameter("title, body 또는 prayer_topics 중 하나는 필요합니다.")
+            }
+
+            let kind = try await resolveWritableKind(
+                raw: args["kind"]?.stringValue, userID: userID, on: db)
+            let notebook = args["notebook"]?.stringValue?.trimmingCharacters(
+                in: .whitespacesAndNewlines)
+            let notebookName = (notebook?.isEmpty == false) ? notebook : nil
+            let tags = Array(
+                Set(
+                    (args["tags"]?.stringArrayValue ?? [])
+                        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                        .filter { !$0.isEmpty }
+                )
+            ).sorted()
+            let now = Date()
+            let occurredAt: Date
+            if let rawDate = args["occurred_at"]?.stringValue, !rawDate.isEmpty {
+                occurredAt = try RemoteMCPQueryEngine.parseDate(
+                    rawDate, field: "occurred_at", isEndOfDay: false, timeZone: timeZone)
+            } else {
+                occurredAt = now
+            }
+            let isStarred = args["is_starred"]?.boolValue ?? false
+            let isPinned = args["is_pinned"]?.boolValue ?? false
+
+            let details = MCPEntryDetailsPayload(
+                prayerStatus: kind.id == "prayer" ? "ongoing" : nil,
+                scriptureReference: args["scripture_reference"]?.stringValue,
+                bookTitle: args["book_title"]?.stringValue,
+                bookAuthor: args["book_author"]?.stringValue,
+                mood: args["mood"]?.stringValue,
+                prayerTopics: prayerTopics
+            )
+
+            let entryID = UUID()
+            let opID = UUID()
+            let tagsJSON = String(decoding: try PilgrimJSON.encode(tags), as: UTF8.self)
+            let detailsJSON = String(decoding: try PilgrimJSON.encode(details), as: UTF8.self)
+
+            try await db.transaction { tx in
+                let sql = try PushOutbox.sqlDatabase(tx)
+                try await sql.raw(
+                    """
+                    INSERT INTO mcp_pending_ops (
+                        id, user_id, op_type, entry_id, kind_id, notebook_name,
+                        title, body, occurred_at, tags, is_starred, is_pinned, details, created_at
+                    ) VALUES (
+                        \(bind: opID), \(bind: userID), 'create', \(bind: entryID),
+                        \(bind: kind.id), \(bind: notebookName), \(bind: title), \(bind: body),
+                        \(bind: occurredAt), \(bind: tagsJSON)::jsonb,
+                        \(bind: isStarred), \(bind: isPinned), \(bind: detailsJSON)::jsonb,
+                        \(bind: now)
+                    )
+                    """
+                ).run()
+
+                try await sql.raw(
+                    """
+                    INSERT INTO mcp_entries (
+                        user_id, entry_id, kind_id, kind_name, notebook_name,
+                        title, body, occurred_at, original_time_zone, tags,
+                        is_starred, is_pinned, details, entry_updated_at, synced_at
+                    ) VALUES (
+                        \(bind: userID), \(bind: entryID), \(bind: kind.id), \(bind: kind.name),
+                        \(bind: notebookName), \(bind: title), \(bind: body), \(bind: occurredAt),
+                        \(bind: timeZone.identifier), \(bind: tagsJSON)::jsonb,
+                        \(bind: isStarred), \(bind: isPinned), \(bind: detailsJSON)::jsonb,
+                        \(bind: now), \(bind: now)
+                    )
+                    """
+                ).run()
+            }
+
+            let payload: MCPJSONValue = .object([
+                "created": .bool(true),
+                "entry_id": .string(entryID.uuidString),
+                "operation_id": .string(opID.uuidString),
+                "kind_id": .string(kind.id),
+                "kind_name": .string(kind.name),
+                "title": .string(title),
+                "notebook": notebookName.map(MCPJSONValue.string) ?? .null,
+                "synced_to_device_pending": .bool(true),
+                "message": .string(
+                    "새 글이 생성되었습니다. Pilgrim 앱을 열면 기기와 iCloud 기록장에 자동 반영됩니다."),
+            ])
+            let text = try payload.encodedString(prettyPrinted: true)
+            return .object([
+                "content": .array([.object(["type": .string("text"), "text": .string(text)])]),
+                "isError": .bool(false),
+            ])
+        } catch {
+            return toolError(error.localizedDescription)
+        }
+    }
+
+    private static func handleAppendToEntry(
+        userID: UUID, args: MCPJSONValue, on db: any Database
+    ) async -> MCPJSONValue {
+        do {
+            _ = try await verifyWriteEnabled(userID: userID, on: db)
+            guard let rawID = args["entry_id"]?.stringValue,
+                let entryID = UUID(
+                    uuidString: rawID.trimmingCharacters(in: .whitespacesAndNewlines))
+            else {
+                throw MCPQueryError.invalidParameter("유효한 entry_id(UUID)가 필요합니다.")
+            }
+            let appendText = (args["text"]?.stringValue ?? "").trimmingCharacters(
+                in: .whitespacesAndNewlines)
+            guard !appendText.isEmpty else {
+                throw MCPQueryError.missingParameter("text")
+            }
+            guard appendText.count <= 50_000 else {
+                throw MCPQueryError.invalidParameter("추가할 텍스트는 최대 50,000자까지 가능합니다.")
+            }
+            let separator = args["separator"]?.stringValue ?? "\n\n"
+            let now = Date()
+            let opID = UUID()
+
+            struct ExistingRow: Decodable {
+                var title: String
+                var body: String
+            }
+
+            let title: String = try await db.transaction { tx in
+                let sql = try PushOutbox.sqlDatabase(tx)
+                guard
+                    let existing = try await sql.raw(
+                        """
+                        SELECT title, body
+                        FROM mcp_entries
+                        WHERE user_id = \(bind: userID) AND entry_id = \(bind: entryID)
+                        FOR UPDATE
+                        """
+                    ).first(decoding: ExistingRow.self)
+                else {
+                    throw MCPQueryError.invalidParameter("해당 entry_id의 글을 찾을 수 없습니다.")
+                }
+
+                let newBody =
+                    existing.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                    ? appendText
+                    : existing.body + separator + appendText
+
+                try await sql.raw(
+                    """
+                    INSERT INTO mcp_pending_ops (
+                        id, user_id, op_type, entry_id, body, created_at
+                    ) VALUES (
+                        \(bind: opID), \(bind: userID), 'append', \(bind: entryID),
+                        \(bind: appendText), \(bind: now)
+                    )
+                    """
+                ).run()
+
+                try await sql.raw(
+                    """
+                    UPDATE mcp_entries
+                    SET body = \(bind: newBody),
+                        entry_updated_at = \(bind: now),
+                        synced_at = \(bind: now)
+                    WHERE user_id = \(bind: userID) AND entry_id = \(bind: entryID)
+                    """
+                ).run()
+
+                return existing.title
+            }
+
+            let payload: MCPJSONValue = .object([
+                "updated": .bool(true),
+                "entry_id": .string(entryID.uuidString),
+                "operation_id": .string(opID.uuidString),
+                "title": .string(title),
+                "synced_to_device_pending": .bool(true),
+                "message": .string(
+                    "기존 글 끝에 내용을 추가했습니다. Pilgrim 앱을 열면 기기와 iCloud 기록장에 자동 반영됩니다."),
+            ])
+            let text = try payload.encodedString(prettyPrinted: true)
+            return .object([
+                "content": .array([.object(["type": .string("text"), "text": .string(text)])]),
+                "isError": .bool(false),
+            ])
+        } catch {
+            return toolError(error.localizedDescription)
+        }
     }
 
     private static func filterProperties(includeListOptions: Bool) -> MCPJSONValue {

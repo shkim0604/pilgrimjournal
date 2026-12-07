@@ -17,6 +17,8 @@ enum MCPSyncRoutes {
         mcp.delete("data", use: deleteAllData)
         mcp.get("connections", use: listConnections)
         mcp.delete("connections", ":connectionID", use: revokeConnection)
+        mcp.get("inbox", use: listInbox)
+        mcp.post("inbox", "ack", use: ackInbox)
     }
 
     // MARK: - GET /api/v1/mcp/status
@@ -27,6 +29,7 @@ enum MCPSyncRoutes {
 
         struct SettingsRow: Decodable {
             var enabled: Bool
+            var allowWrite: Bool
             var allowedKinds: String
             var allowedNotebooks: String
             var includeUnassignedNotebook: Bool
@@ -36,6 +39,7 @@ enum MCPSyncRoutes {
         let settings = try await sql.raw(
             """
             SELECT enabled,
+                   allow_write AS "allowWrite",
                    allowed_kinds::text AS "allowedKinds",
                    allowed_notebooks::text AS "allowedNotebooks",
                    include_unassigned_notebook AS "includeUnassignedNotebook",
@@ -76,6 +80,7 @@ enum MCPSyncRoutes {
         let endpoint = req.pilgrimConfig.publicBaseURL.appendingPathComponent("mcp").absoluteString
         let body = MCPStatusResponse(
             enabled: settings?.enabled ?? false,
+            allowWrite: settings?.allowWrite ?? true,
             allowedKinds: allowedKinds,
             allowedNotebooks: allowedNotebooks,
             includeUnassignedNotebook: settings?.includeUnassignedNotebook ?? true,
@@ -113,18 +118,21 @@ enum MCPSyncRoutes {
                 try await sql.raw("DELETE FROM mcp_entries WHERE user_id = \(bind: userID)").run()
                 try await sql.raw("DELETE FROM mcp_kind_catalog WHERE user_id = \(bind: userID)")
                     .run()
+                try await sql.raw("DELETE FROM mcp_pending_ops WHERE user_id = \(bind: userID)")
+                    .run()
                 try await sql.raw(
                     """
                     INSERT INTO mcp_settings (
-                        user_id, enabled, allowed_kinds, allowed_notebooks,
+                        user_id, enabled, allow_write, allowed_kinds, allowed_notebooks,
                         include_unassigned_notebook, last_synced_at, updated_at
                     ) VALUES (
-                        \(bind: userID), false, \(bind: allowedKindsJSON)::jsonb,
+                        \(bind: userID), false, \(bind: body.allowWrite), \(bind: allowedKindsJSON)::jsonb,
                         \(bind: allowedNotebooksJSON)::jsonb, \(bind: body.includeUnassignedNotebook),
                         NULL, \(bind: now)
                     )
                     ON CONFLICT (user_id) DO UPDATE SET
                         enabled = false,
+                        allow_write = EXCLUDED.allow_write,
                         allowed_kinds = EXCLUDED.allowed_kinds,
                         allowed_notebooks = EXCLUDED.allowed_notebooks,
                         include_unassigned_notebook = EXCLUDED.include_unassigned_notebook,
@@ -139,15 +147,16 @@ enum MCPSyncRoutes {
             try await sql.raw(
                 """
                 INSERT INTO mcp_settings (
-                    user_id, enabled, allowed_kinds, allowed_notebooks,
+                    user_id, enabled, allow_write, allowed_kinds, allowed_notebooks,
                     include_unassigned_notebook, last_synced_at, updated_at
                 ) VALUES (
-                    \(bind: userID), true, \(bind: allowedKindsJSON)::jsonb,
+                    \(bind: userID), true, \(bind: body.allowWrite), \(bind: allowedKindsJSON)::jsonb,
                     \(bind: allowedNotebooksJSON)::jsonb, \(bind: body.includeUnassignedNotebook),
                     \(bind: now), \(bind: now)
                 )
                 ON CONFLICT (user_id) DO UPDATE SET
                     enabled = true,
+                    allow_write = EXCLUDED.allow_write,
                     allowed_kinds = EXCLUDED.allowed_kinds,
                     allowed_notebooks = EXCLUDED.allowed_notebooks,
                     include_unassigned_notebook = EXCLUDED.include_unassigned_notebook,
@@ -242,6 +251,7 @@ enum MCPSyncRoutes {
         return try .pilgrimJSON(
             MCPSyncResponse(
                 enabled: body.enabled,
+                allowWrite: body.allowWrite,
                 syncedEntryCount: syncedCount,
                 lastSyncedAt: body.enabled ? now : nil
             )
@@ -259,6 +269,7 @@ enum MCPSyncRoutes {
             let sql = try PushOutbox.sqlDatabase(tx)
             try await sql.raw("DELETE FROM mcp_entries WHERE user_id = \(bind: userID)").run()
             try await sql.raw("DELETE FROM mcp_kind_catalog WHERE user_id = \(bind: userID)").run()
+            try await sql.raw("DELETE FROM mcp_pending_ops WHERE user_id = \(bind: userID)").run()
             try await sql.raw(
                 """
                 UPDATE mcp_settings
@@ -340,6 +351,94 @@ enum MCPSyncRoutes {
             UPDATE mcp_oauth_tokens
             SET revoked_at = now()
             WHERE id = \(bind: connectionID) AND user_id = \(bind: userID) AND revoked_at IS NULL
+            """
+        ).run()
+        return .noContent
+    }
+
+    // MARK: - GET /api/v1/mcp/inbox & POST /api/v1/mcp/inbox/ack
+
+    @Sendable static func listInbox(_ req: Request) async throws -> Response {
+        let userID = try req.userID
+        let sql = try PushOutbox.sqlDatabase(req.db)
+
+        struct OpRow: Decodable {
+            var id: UUID
+            var opType: String
+            var entryId: UUID
+            var kindId: String?
+            var notebookName: String?
+            var title: String?
+            var body: String
+            var occurredAt: Date?
+            var tags: String?
+            var isStarred: Bool?
+            var isPinned: Bool?
+            var details: String?
+            var createdAt: Date
+        }
+
+        let rows = try await sql.raw(
+            """
+            SELECT id,
+                   op_type AS "opType",
+                   entry_id AS "entryId",
+                   kind_id AS "kindId",
+                   notebook_name AS "notebookName",
+                   title,
+                   body,
+                   occurred_at AS "occurredAt",
+                   tags::text AS tags,
+                   is_starred AS "isStarred",
+                   is_pinned AS "isPinned",
+                   details::text AS details,
+                   created_at AS "createdAt"
+            FROM mcp_pending_ops
+            WHERE user_id = \(bind: userID) AND applied_at IS NULL
+            ORDER BY created_at ASC
+            LIMIT 200
+            """
+        ).all(decoding: OpRow.self)
+
+        let ops: [MCPPendingOp] = rows.compactMap { row in
+            guard let opType = MCPPendingOpType(rawValue: row.opType) else { return nil }
+            let tags = row.tags.flatMap {
+                try? PilgrimJSON.decode([String].self, from: Data($0.utf8))
+            }
+            let details = row.details.flatMap {
+                try? PilgrimJSON.decode(MCPEntryDetailsPayload.self, from: Data($0.utf8))
+            }
+            return MCPPendingOp(
+                id: row.id,
+                opType: opType,
+                entryId: row.entryId,
+                kindId: row.kindId,
+                notebookName: row.notebookName,
+                title: row.title,
+                body: row.body,
+                occurredAt: row.occurredAt,
+                tags: tags,
+                isStarred: row.isStarred,
+                isPinned: row.isPinned,
+                details: details,
+                createdAt: row.createdAt
+            )
+        }
+        return try .pilgrimJSON(MCPInboxResponse(operations: ops))
+    }
+
+    @Sendable static func ackInbox(_ req: Request) async throws -> HTTPStatus {
+        let userID = try req.userID
+        let body = try req.content.decode(MCPInboxAckRequest.self)
+        guard !body.operationIds.isEmpty else { return .noContent }
+        let sql = try PushOutbox.sqlDatabase(req.db)
+        try await sql.raw(
+            """
+            UPDATE mcp_pending_ops
+            SET applied_at = now()
+            WHERE user_id = \(bind: userID)
+              AND applied_at IS NULL
+              AND id = ANY(\(bind: body.operationIds)::uuid[])
             """
         ).run()
         return .noContent

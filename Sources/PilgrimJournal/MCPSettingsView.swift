@@ -59,6 +59,7 @@ struct MCPSettingsView: View {
             }
             if groups.accountState.hasServerSession {
                 await coordinator.loadStatus()
+                await appModel.pullMCPInboxIfNeeded()
             }
         }
         .onChange(of: groups.accountState) { _, state in
@@ -137,8 +138,23 @@ struct MCPSettingsView: View {
                 )
             )
             .disabled(coordinator.isSyncing)
+            if coordinator.scope.enabled {
+                Toggle(
+                    "AI 글 작성 허용",
+                    isOn: Binding(
+                        get: { coordinator.scope.allowWrite },
+                        set: { newValue in
+                            coordinator.scope.allowWrite = newValue
+                            Task { await pushFullSync() }
+                        }
+                    )
+                )
+                .disabled(coordinator.isSyncing)
+            }
         } footer: {
-            Text("연동을 끄면 서버의 미러 데이터가 즉시 삭제됩니다.")
+            Text(
+                "연동을 끄면 서버의 미러 데이터가 즉시 삭제됩니다. ‘AI 글 작성 허용’을 켜면 Gemini가 새 글을 만들거나 기존 글 끝에 내용을 덧붙일 수 있으며, 앱을 열 때 기기와 iCloud에 자동 반영됩니다."
+            )
         }
     }
 
@@ -348,6 +364,7 @@ struct MCPSettingsView: View {
     }
 
     private func pushFullSync() async {
+        await appModel.pullMCPInboxIfNeeded()
         let allEntries =
             (try? appModel.repository.list(kind: nil, includeDeleted: false, limit: 100_000)) ?? []
         await coordinator.syncFull(entries: allEntries, catalog: appModel.kindCatalog)

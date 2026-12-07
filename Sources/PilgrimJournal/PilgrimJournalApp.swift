@@ -393,6 +393,7 @@ struct PilgrimJournalApp: App {
                         Task {
                             await authentication.refreshCredentialState()
                             await journalSession.appModel?.refreshCloudAccountState()
+                            await journalSession.appModel?.pullMCPInboxIfNeeded()
                         }
                     }
                 case .inactive:

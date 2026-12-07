@@ -1,4 +1,5 @@
 import Foundation
+import JournalData
 import JournalDomain
 import JournalGroups
 import PilgrimAPI
@@ -118,6 +119,63 @@ final class MCPSyncCoordinatorTests: XCTestCase {
         XCTAssertFalse(coordinator.scope.enabled)
         XCTAssertEqual(coordinator.syncedEntryCount, 0)
         XCTAssertTrue(coordinator.connections.isEmpty)
+    }
+
+    func testPullInboxAppliesCreateAndAppendIdempotentlyAndAcks() async throws {
+        let entryID = UUID()
+        let createOp = MCPPendingOp(
+            id: UUID(),
+            opType: .create,
+            entryId: entryID,
+            kindId: "memo",
+            notebookName: "오늘 ToDO",
+            title: "12월 8일 할 일",
+            body: "- 아침 기도\n- 논문 정리",
+            occurredAt: Date(timeIntervalSince1970: 1_760_000_000),
+            tags: ["todo", "gemini"],
+            isStarred: true,
+            isPinned: false,
+            details: MCPEntryDetailsPayload(),
+            createdAt: Date(timeIntervalSince1970: 1_760_000_000)
+        )
+        let appendOp = MCPPendingOp(
+            id: UUID(),
+            opType: .append,
+            entryId: entryID,
+            body: "- 저녁 독서 30분",
+            createdAt: Date(timeIntervalSince1970: 1_760_000_100)
+        )
+
+        let api = InMemoryMCPServerAPI(pendingOps: [createOp, appendOp])
+        let coordinator = MCPSyncCoordinator(api: api, defaults: defaults)
+        coordinator.scope = MCPSyncScope(enabled: true, allowWrite: true)
+
+        let repo = InMemoryJournalRepository()
+        var createdNotebooks: [String] = []
+        let applied = await coordinator.pullInbox(
+            into: repo,
+            searchIndex: nil,
+            deviceID: "test-mac",
+            ensureNotebook: { createdNotebooks.append($0) }
+        )
+
+        XCTAssertEqual(applied, 2)
+        XCTAssertEqual(createdNotebooks, ["오늘 ToDO"])
+        let saved = try XCTUnwrap(try repo.entry(id: entryID))
+        XCTAssertEqual(saved.kind, .memo)
+        XCTAssertEqual(saved.title, "12월 8일 할 일")
+        XCTAssertEqual(saved.notebookName, "오늘 ToDO")
+        XCTAssertEqual(saved.visibleTags, ["gemini", "todo"])
+        XCTAssertTrue(saved.isStarred)
+        XCTAssertTrue(saved.body.contains("- 아침 기도"))
+        XCTAssertTrue(saved.body.contains("- 저녁 독서 30분"))
+
+        let acked = await api.ackedOpIDs
+        XCTAssertEqual(acked, [createOp.id, appendOp.id])
+
+        // Second pull is a no-op because ops were acked.
+        let second = await coordinator.pullInbox(into: repo, searchIndex: nil, deviceID: "test-mac")
+        XCTAssertEqual(second, 0)
     }
 
     private func makeEntry(

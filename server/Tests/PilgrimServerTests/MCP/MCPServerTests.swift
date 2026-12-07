@@ -171,6 +171,43 @@ final class MCPServerUnitTests: ServerTestCase {
         XCTAssertEqual(stats["total_entries"]?.intValue, 2)
         XCTAssertEqual(stats["prayer_summary"]?["answered"]?.intValue, 1)
     }
+
+    func testMCPWriteDTOBackwardCompatibility() throws {
+        // Older clients (1.3.0 build 32) omit allowWrite; server must default to true.
+        let legacyJSON = """
+            {
+              "enabled": true,
+              "allowedKinds": ["reading"],
+              "allowedNotebooks": [],
+              "includeUnassignedNotebook": true,
+              "kindCatalog": [],
+              "mode": "incremental",
+              "upserts": [],
+              "deletedEntryIds": []
+            }
+            """
+        let decoded = try PilgrimJSON.decode(MCPSyncRequest.self, from: Data(legacyJSON.utf8))
+        XCTAssertTrue(decoded.allowWrite)
+
+        let entryID = UUID()
+        let op = MCPPendingOp(
+            id: UUID(),
+            opType: .create,
+            entryId: entryID,
+            kindId: "journal",
+            notebookName: "하루",
+            title: "오늘 할 일",
+            body: "- 물 마시기",
+            occurredAt: Date(timeIntervalSince1970: 1_760_000_000),
+            tags: ["ToDO"],
+            createdAt: Date(timeIntervalSince1970: 1_760_000_000)
+        )
+        let encoded = try PilgrimJSON.encode(MCPInboxResponse(operations: [op]))
+        let roundTripped = try PilgrimJSON.decode(MCPInboxResponse.self, from: encoded)
+        XCTAssertEqual(roundTripped.operations.count, 1)
+        XCTAssertEqual(roundTripped.operations.first?.entryId, entryID)
+        XCTAssertEqual(roundTripped.operations.first?.opType, .create)
+    }
 }
 
 /// Full Postgres integration tests covering OAuth 2.1 (PKCE + Sign in with Apple Web),
@@ -342,6 +379,118 @@ final class MCPServerDatabaseTests: DatabaseTestCase {
                     body["result"]?["content"]?.arrayValue?.first?["text"]?.stringValue)
                 let catalog = try JSONDecoder().decode(MCPJSONValue.self, from: Data(text.utf8))
                 XCTAssertEqual(catalog["total_entries"]?.intValue, 1)
+            }
+        )
+
+        // 7b. Create a new entry and append to it via MCP write tools, then pull & ack inbox.
+        var createdEntryID = ""
+        try await app.test(
+            .POST, "/mcp",
+            beforeRequest: { req async throws in
+                req.headers.contentType = .json
+                req.headers.bearerAuthorization = BearerAuthorization(token: accessToken)
+                req.body = .init(
+                    string:
+                        #"{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"create_entry","arguments":{"kind":"독서노트","title":"오늘의 ToDO","body":"- 책 20쪽 읽기","notebook":"2026 독서","tags":["ToDO"]}}}"#
+                )
+            },
+            afterResponse: { res async throws in
+                XCTAssertEqual(res.status, .ok)
+                let body = try JSONDecoder().decode(MCPJSONValue.self, from: Data(buffer: res.body))
+                XCTAssertNotEqual(body["result"]?["isError"]?.boolValue, true)
+                let text = try XCTUnwrap(
+                    body["result"]?["content"]?.arrayValue?.first?["text"]?.stringValue)
+                let payload = try JSONDecoder().decode(MCPJSONValue.self, from: Data(text.utf8))
+                createdEntryID = try XCTUnwrap(payload["entry_id"]?.stringValue)
+            }
+        )
+
+        try await app.test(
+            .POST, "/mcp",
+            beforeRequest: { req async throws in
+                req.headers.contentType = .json
+                req.headers.bearerAuthorization = BearerAuthorization(token: accessToken)
+                req.body = .init(
+                    string:
+                        #"{"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"append_to_entry","arguments":{"entry_id":"\#(createdEntryID)","text":"- 감사 기도 쓰기"}}}"#
+                )
+            },
+            afterResponse: { res async throws in
+                XCTAssertEqual(res.status, .ok)
+                let body = try JSONDecoder().decode(MCPJSONValue.self, from: Data(buffer: res.body))
+                XCTAssertNotEqual(body["result"]?["isError"]?.boolValue, true)
+            }
+        )
+
+        var opIDs: [UUID] = []
+        try await app.test(
+            .GET, "/api/v1/mcp/inbox",
+            headers: try headers(as: alice),
+            afterResponse: { res async throws in
+                XCTAssertEqual(res.status, .ok)
+                let inbox = try decode(MCPInboxResponse.self, from: res)
+                XCTAssertEqual(inbox.operations.count, 2)
+                XCTAssertEqual(inbox.operations.map(\.opType), [.create, .append])
+                opIDs = inbox.operations.map(\.id)
+            }
+        )
+
+        try await app.test(
+            .POST, "/api/v1/mcp/inbox/ack",
+            headers: try headers(as: alice),
+            beforeRequest: { req async throws in
+                req.headers.contentType = .json
+                req.body = .init(
+                    data: try PilgrimJSON.encode(MCPInboxAckRequest(operationIds: opIDs)))
+            },
+            afterResponse: { res async throws in
+                XCTAssertEqual(res.status, .noContent)
+            }
+        )
+
+        try await app.test(
+            .GET, "/api/v1/mcp/inbox",
+            headers: try headers(as: alice),
+            afterResponse: { res async throws in
+                XCTAssertEqual(res.status, .ok)
+                let inbox = try decode(MCPInboxResponse.self, from: res)
+                XCTAssertTrue(inbox.operations.isEmpty)
+            }
+        )
+
+        // 7c. Disabling allowWrite rejects create_entry.
+        var disableWriteReq = syncReq
+        disableWriteReq.allowWrite = false
+        disableWriteReq.mode = .incremental
+        disableWriteReq.upserts = []
+        try await app.test(
+            .PUT, "/api/v1/mcp/sync",
+            headers: try headers(as: alice),
+            beforeRequest: { req async throws in
+                req.headers.contentType = .json
+                req.body = .init(data: try PilgrimJSON.encode(disableWriteReq))
+            },
+            afterResponse: { res async throws in
+                XCTAssertEqual(res.status, .ok)
+                let body = try decode(MCPSyncResponse.self, from: res)
+                XCTAssertFalse(body.allowWrite)
+            }
+        )
+
+        try await app.test(
+            .POST, "/mcp",
+            beforeRequest: { req async throws in
+                req.headers.contentType = .json
+                req.headers.bearerAuthorization = BearerAuthorization(token: accessToken)
+                req.body = .init(
+                    string:
+                        #"{"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":"create_entry","arguments":{"body":"should fail"}}}"#
+                )
+            },
+            afterResponse: { res async throws in
+                XCTAssertEqual(res.status, .ok)
+                let body = try JSONDecoder().decode(MCPJSONValue.self, from: Data(buffer: res.body))
+                XCTAssertEqual(body["result"]?["isError"]?.boolValue, true)
             }
         )
 
