@@ -176,6 +176,15 @@
   글자를 위/아래 새 줄로 옮긴다(`moveInsertionOffImageLine`). 선택 영역이 있는 입력은 건드리지 않는다.
 - **줄 전체**를 숨기는 스타일을 새로 추가하면, AppKit의 `typingAttributes` 상속은 순수 함수로
   재현되지 않으므로 `swiftc` 스크립트로 다시 실측한다(방법은 이력 참고).
+- `replaceExternalText`와 `textViewDidChangeSelection`은 `baseAttributes`로 일괄 초기화하지 않고
+  `LiveMarkdownStyler.typingAttributes(in:at:)`로 커서 줄의 제목 스타일(`# `/`## `/`### `)을 유지한다.
+  그렇지 않으면 `/` 슬래시 명령으로 제목을 넣은 직후 커서가 본문 크기로 줄어든다.
+- `textViewDidChangeSelection`에서 `parent.selection` 바인딩을 바꿀 때는 `parent.selection != selection`
+  일 때만 `DispatchQueue.main.async`로 미뤄 뷰 업데이트 중 상태 변경 경고를 피한다.
+- macOS `MarkdownNSTextView.setFrameSize(_:)`는 `isSettingFrameSize` 재진입 가드와 `0.5pt` 크기 변화
+  임계치를 유지한다. `super.setFrameSize`가 발생시키는 `NSViewFrameDidChangeNotification` →
+  `NSTextContainer.setSize:` 경로가 `setFrameSize`를 재진입 호출해 집중 모드 전환 등에서 무한
+  레이아웃 루프를 일으킬 수 있다(`testSetFrameSizeGuardsReentrancyWithNonIntegralWidthAndTextContainerTracking`).
 
 **이유** 이미지 줄은 줄 전체를, 제목은 `# `를 투명 + `hiddenMarkerFont`로 숨긴다. 캐럿 앞 문자
 속성을 물려받아 새 글자가 투명 0.1pt로 찍히고, 재스타일은 디바운스라 치는 동안 복구되지 않는다.

@@ -21,7 +21,7 @@
 | Timeline | raw Markdown 없이 제목, 두 줄 요약, 날짜·노트북, 절제된 상태 표시 제공 | summary formatter와 category indicator 적용 |
 | Editor | metadata 한 줄, 720pt paper, 자동 저장 상태, 태그 chip, footer 제공 | macOS·iPhone 공통 hierarchy 적용 |
 | Markdown | 즉시 서식을 유지하며 slash command와 선택 서식 도구 제공 | Day One escape, heading 1~6, 목록·체크리스트·인용·코드와 contextual action 적용 |
-| 지원 화면 | 로그인, 잠금, onboarding, 설정과 빈 상태를 같은 palette로 통일 | Quiet Morning token 적용 |
+| 지원 화면 | 로그인, 잠금, onboarding, 설정과 빈 상태를 같은 palette로 통일 | Quiet Morning token 적용 (`site/`·`web/admin/` 포함) |
 | Appearance | Light·Dark와 Increase Contrast에서 정보 계층 유지 | adaptive token과 AccentColor appearance 제공 |
 
 ## Semantic color contrast
