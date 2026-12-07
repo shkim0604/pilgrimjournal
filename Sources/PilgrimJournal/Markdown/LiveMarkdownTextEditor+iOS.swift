@@ -1227,7 +1227,9 @@ struct LiveMarkdownTextEditor: UIViewRepresentable {
             // Must follow the caret move — see the macOS coordinator's
             // `replaceExternalText` for why.
             textView.selectedRange = safeSelection
-            textView.typingAttributes = LiveMarkdownStyler.baseAttributes
+            textView.typingAttributes = LiveMarkdownStyler.typingAttributes(
+                in: replacement, at: safeSelection.location
+            )
             // Images, bullets and checkboxes are painted by the view's own
             // `draw(_:)`, which a text change alone doesn't rerun, and the
             // selection-change redraw is skipped while `isUpdating`. Swapping
@@ -1314,17 +1316,22 @@ struct LiveMarkdownTextEditor: UIViewRepresentable {
         func textViewDidChangeSelection(_ textView: UITextView) {
             guard !isUpdating else { return }
             let selection = textView.selectedRange
+            if parent.selection != selection {
+                DispatchQueue.main.async { [weak self] in
+                    self?.parent.selection = selection
+                }
+            }
             if !MarkdownInputReconciliation.canMutateTextStorage(
                 isComposing: textView.markedTextRange != nil
             ) {
-                parent.selection = selection
                 return
             }
-            parent.selection = selection
             // See the macOS coordinator: a caret landing just after a hidden
             // marker (clear, 0.1pt) would otherwise make the next keystrokes
             // invisible until the next styling pass.
-            textView.typingAttributes = LiveMarkdownStyler.baseAttributes
+            textView.typingAttributes = LiveMarkdownStyler.typingAttributes(
+                in: textView.text, at: selection.location
+            )
             textView.setNeedsDisplay()
             // See the macOS coordinator's `restyleIfRevealedSpansChanged`.
             let spans = LiveMarkdownStyler.revealedInlineSpans(

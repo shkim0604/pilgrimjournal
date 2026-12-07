@@ -147,6 +147,31 @@ final class MarkdownSupportTests: XCTestCase {
         host.setFrameSize(NSSize(width: 500, height: 400))
         assertWrapsAtVisibleWidth("shrinking while zoomed out")
     }
+
+    @MainActor
+    func testSetFrameSizeGuardsReentrancyWithNonIntegralWidthAndTextContainerTracking() {
+        let (scrollView, textView) = LiveMarkdownTextEditor.makeEditorViews(textScale: 1.15)
+        textView.string = String(repeating: "로마서 8장 말씀 묵상과 긴 본문 줄바꿈 테스트. ", count: 60)
+        let host = NSView(frame: NSRect(x: 0, y: 0, width: 557.3, height: 320))
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(scrollView)
+        NSLayoutConstraint.activate([
+            scrollView.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: host.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+        ])
+        host.layoutSubtreeIfNeeded()
+
+        // Simulate AppKit's NSTextContainer -> NSTextView.setFrameSize re-entrancy
+        // across fractional widths and scroller-boundary heights.
+        textView.setFrameSize(NSSize(width: 800.7, height: 500.2))
+        XCTAssertEqual(
+            textView.frame.width,
+            scrollView.contentView.bounds.width,
+            accuracy: 1
+        )
+    }
     #endif
 
 }

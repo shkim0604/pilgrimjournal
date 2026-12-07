@@ -756,6 +756,17 @@ enum LiveMarkdownStyler {
         return attributes
     }
 
+    static func typingAttributes(
+        in text: String,
+        at caretUTF16Offset: Int
+    ) -> [NSAttributedString.Key: Any] {
+        typingAttributes(
+            forLinePrefix: MarkdownInputReconciliation.lineText(
+                in: text, upTo: caretUTF16Offset
+            )
+        )
+    }
+
     /// Shared with the resize-drag and window-resize recompute paths in the
     /// Coordinators below, so all three ways an image's reserved height can
     /// change build that height the exact same way.

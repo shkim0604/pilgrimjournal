@@ -112,6 +112,7 @@ final class MarkdownNSTextView: NSTextView {
     /// resize) so images sized as a fraction of it can be recomputed.
     var containerWidthChanged: ((CGFloat) -> Void)?
     private var lastKnownContainerWidth: CGFloat = 0
+    private var isSettingFrameSize = false
 
     /// Pins the width to the visible area so lines wrap at the editor's edge.
     ///
@@ -125,6 +126,22 @@ final class MarkdownNSTextView: NSTextView {
         if let visibleWidth = enclosingScrollView?.contentView.bounds.width, visibleWidth > 0 {
             size.width = visibleWidth
         }
+        // `super.setFrameSize` posts `NSViewFrameDidChangeNotification`, which
+        // makes `NSTextContainer.setSize:` (with `widthTracksTextView == true`)
+        // re-layout and call `setFrameSize` re-entrantly. Without this guard,
+        // any sub-pixel or scroller width difference loops infinitely.
+        guard !isSettingFrameSize else {
+            if abs(newSize.height - frame.size.height) > 0.5 {
+                needsLayout = true
+            }
+            return
+        }
+        guard
+            abs(frame.size.width - size.width) > 0.5
+                || abs(frame.size.height - size.height) > 0.5
+        else { return }
+        isSettingFrameSize = true
+        defer { isSettingFrameSize = false }
         super.setFrameSize(size)
     }
 
@@ -1090,7 +1107,9 @@ struct LiveMarkdownTextEditor: NSViewRepresentable {
             // text. The caret-move guard in `textViewDidChangeSelection`
             // can't cover this either: `isUpdating` is true right here.
             textView.setSelectedRange(safeSelection)
-            textView.typingAttributes = LiveMarkdownStyler.baseAttributes
+            textView.typingAttributes = LiveMarkdownStyler.typingAttributes(
+                in: replacement, at: safeSelection.location
+            )
             textView.scrollRangeToVisible(safeSelection)
             publish(replacement)
             parent.selection = safeSelection
@@ -1181,13 +1200,16 @@ struct LiveMarkdownTextEditor: NSViewRepresentable {
                 return
             }
             let selection = textView.selectedRange()
+            if parent.selection != selection {
+                DispatchQueue.main.async { [weak self] in
+                    self?.parent.selection = selection
+                }
+            }
             if !MarkdownInputReconciliation.canMutateTextStorage(
                 isComposing: textView.hasMarkedText()
             ) {
-                parent.selection = selection
                 return
             }
-            parent.selection = selection
             // Every visible style in this editor is derived by `apply` from
             // the text itself, so typing attributes must always be the plain
             // base — but AppKit resets them to the attributes of whatever
@@ -1195,7 +1217,9 @@ struct LiveMarkdownTextEditor: NSViewRepresentable {
             // 0.1pt text (the image line is hidden *in its entirety*), so a
             // caret landing right after one makes the next keystrokes
             // invisible until the next styling pass. Restore before typing.
-            textView.typingAttributes = LiveMarkdownStyler.baseAttributes
+            textView.typingAttributes = LiveMarkdownStyler.typingAttributes(
+                in: textView.string, at: selection.location
+            )
             textView.needsDisplay = true
             restyleIfRevealedSpansChanged(in: textView, selection: selection)
         }

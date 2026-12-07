@@ -206,6 +206,23 @@ extension MarkdownSupportTests {
         }
     }
     #endif
+
+    func testTypingAttributesAtEmptyHeadingSlashCommandUseHeadingFont() {
+        let baseFont = LiveMarkdownStyler.baseAttributes[.font] as? PlatformFont
+        let baseSize = baseFont?.pointSize ?? 0
+        for (level, prefix) in [(1, "# "), (2, "## "), (3, "### ")] {
+            let text = "앞줄\n\(prefix)"
+            let attrs = LiveMarkdownStyler.typingAttributes(
+                in: text, at: (text as NSString).length
+            )
+            let font = attrs[.font] as? PlatformFont
+            XCTAssertNotNil(font)
+            XCTAssertGreaterThan(
+                font?.pointSize ?? 0, baseSize,
+                "H\(level) slash prefix should keep heading caret size"
+            )
+        }
+    }
 }
 
 /// Flips one checklist item the way both live editors do: one character, in place.
