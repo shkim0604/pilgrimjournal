@@ -297,7 +297,7 @@
 				CODE_SIGN_ENTITLEMENTS = PilgrimJournal/PilgrimJournal.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "PilgrimJournal/PilgrimJournal-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 33;
 				DEVELOPMENT_TEAM = 7JZU3246YR;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -328,7 +328,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dhouse.PilgrimJournal.debug;
 				PRODUCT_NAME = PilgrimJournal;
 				"PRODUCT_NAME[sdk=macosx*]" = "Pilgrim Journal";
@@ -354,7 +354,7 @@
 				CODE_SIGN_ENTITLEMENTS = PilgrimJournal/PilgrimJournal.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "PilgrimJournal/PilgrimJournal-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 29;
+				CURRENT_PROJECT_VERSION = 33;
 				DEVELOPMENT_TEAM = 7JZU3246YR;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -385,7 +385,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 14.0;
-				MARKETING_VERSION = 1.1.0;
+				MARKETING_VERSION = 1.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.dhouse.PilgrimJournal;
 				PRODUCT_NAME = PilgrimJournal;
 				"PRODUCT_NAME[sdk=macosx*]" = "Pilgrim Journal";
