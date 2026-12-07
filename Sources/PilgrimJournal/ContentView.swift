@@ -114,11 +114,19 @@ struct ContentView: View {
                     Button {
                         setFocusMode(false)
                     } label: {
-                        Image(systemName: "arrow.down.right.and.arrow.up.left")
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(JournalTheme.inkSecondary)
-                            .frame(width: 30, height: 30)
-                            .background(.ultraThinMaterial, in: Circle())
+                        Label(
+                            "집중 모드 종료",
+                            systemImage: "arrow.down.right.and.arrow.up.left"
+                        )
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(JournalTheme.inkSecondary)
+                        .padding(.horizontal, JournalTheme.Spacing.medium)
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(JournalTheme.separator, lineWidth: 1)
+                        )
                     }
                     .buttonStyle(.plain)
                     .help("집중 모드 종료 (⌘⇧F)")

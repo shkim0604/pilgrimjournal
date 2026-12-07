@@ -36,7 +36,7 @@ struct SettingsView: View {
                     isConfirmingSignOut = true
                 }
                 Text("로그아웃해도 이 기기의 일기 데이터는 삭제되지 않으며, 다시 인증하기 전까지 화면만 잠깁니다.")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
                 NavigationLink {
                     AccountDeletionView()
@@ -45,7 +45,7 @@ struct SettingsView: View {
                         .foregroundStyle(.red)
                 }
                 Text("계정을 삭제하면 iCloud와 이 기기의 기록, 로그인 정보가 모두 지워집니다.")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
             }
             Section("동기화") {
@@ -68,13 +68,13 @@ struct SettingsView: View {
                             || model.isCloudImportInProgress
                     )
                     Text("iCloud 저장소를 다시 열어 다른 기기의 변경을 바로 받아오고 이 기기의 변경을 올립니다. 잠깐 화면이 다시 그려집니다.")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                 }
                 Text(
                     "기록과 첨부는 현재 시스템 iCloud의 개인 데이터베이스에 저장됩니다. 이 저장 공간은 최초 연결한 Apple 로그인 사용자에게 귀속되며 다른 사용자는 차단됩니다."
                 )
-                .font(.caption)
+                .font(.footnote)
                 .foregroundStyle(.secondary)
             }
             if let migration = journalSession.pendingMigration {
@@ -82,7 +82,7 @@ struct SettingsView: View {
                     Text(
                         "이 기기에만 저장된 기록 \(migration.entryCount)개가 있습니다. 현재 iCloud 계정의 별도 저장소로 복사한 뒤, 완료된 저장소로 전환할 수 있습니다."
                     )
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
                     Button {
                         journalSession.confirmPendingMigration()
@@ -103,7 +103,7 @@ struct SettingsView: View {
             Section("검색") {
                 Button("검색 인덱스 다시 만들기") { model.rebuildSearchIndex() }
                 Text("검색 인덱스는 각 기기에만 저장되며 원본 기록에서 다시 만들 수 있습니다.")
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
             }
             Section("정리") {
