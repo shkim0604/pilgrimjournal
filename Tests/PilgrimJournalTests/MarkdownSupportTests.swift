@@ -172,6 +172,37 @@ final class MarkdownSupportTests: XCTestCase {
             accuracy: 1
         )
     }
+
+    @MainActor
+    func testBulletReturnContinuesAndKeepsBulletStylingAndTypingParagraphStyle() throws {
+        let view = NSTextView()
+        view.string = "- 안녕\n"
+        view.setSelectedRange(NSRange(location: view.string.utf16.count, length: 0))
+        let editor = LiveMarkdownTextEditor(
+            text: .constant(view.string),
+            selection: .constant(view.selectedRange()),
+            autoFocus: false,
+            textScale: 1
+        )
+        let coordinator = editor.makeCoordinator()
+        coordinator.textView = view
+        coordinator.textDidChange(Notification(name: NSText.didChangeNotification, object: view))
+
+        XCTAssertEqual(view.string, "- 안녕\n- ")
+        XCTAssertEqual(view.selectedRange().location, ("- 안녕\n- " as NSString).length)
+
+        let firstMarkerColor =
+            view.textStorage?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+        let secondMarkerLocation = ("- 안녕\n" as NSString).length
+        let secondMarkerColor =
+            view.textStorage?.attribute(
+                .foregroundColor, at: secondMarkerLocation, effectiveRange: nil) as? NSColor
+        XCTAssertEqual(firstMarkerColor, NSColor.clear)
+        XCTAssertEqual(secondMarkerColor, NSColor.clear)
+
+        let typingStyle = view.typingAttributes[.paragraphStyle] as? NSParagraphStyle
+        XCTAssertGreaterThan(typingStyle?.headIndent ?? 0, 0)
+    }
     #endif
 
 }

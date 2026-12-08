@@ -1387,7 +1387,10 @@ struct LiveMarkdownTextEditor: NSViewRepresentable {
             let safeSelection = clamped(selection, to: textView.string.utf16.count)
             // Must follow the caret move — see `replaceExternalText`.
             textView.setSelectedRange(safeSelection)
-            textView.typingAttributes = LiveMarkdownStyler.baseAttributes
+            textView.typingAttributes = LiveMarkdownStyler.typingAttributes(
+                in: textView.string, at: safeSelection.location
+            )
+            textView.needsDisplay = true
         }
     }
 }

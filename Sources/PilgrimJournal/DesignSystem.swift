@@ -26,7 +26,7 @@ enum JournalTheme {
     }
 
     static let editorMaxWidth: CGFloat = 720
-    static let sidebarWidth: ClosedRange<CGFloat> = 220...260
+    static let sidebarWidth: ClosedRange<CGFloat> = 250...320
     static let timelineWidth: ClosedRange<CGFloat> = 300...360
     /// Below this, the editor's compact toolbar (kind/notebook chips + the
     /// history menu + save status) has nowhere left to shrink and its icons
@@ -140,13 +140,14 @@ struct JournalSidebarItemLabel: View {
     let isSelected: Bool
 
     var body: some View {
-        HStack(spacing: JournalTheme.Spacing.medium) {
+        HStack(spacing: 10) {
             Image(systemName: systemImage)
                 .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(accent)
                 .frame(width: 22)
                 .accessibilityHidden(true)
             Text(title)
+                .lineLimit(1)
                 .foregroundStyle(JournalTheme.ink)
                 .fontWeight(isSelected ? .semibold : .regular)
             Spacer(minLength: JournalTheme.Spacing.small)
@@ -157,7 +158,7 @@ struct JournalSidebarItemLabel: View {
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, JournalTheme.Spacing.medium)
+        .padding(.horizontal, 8)
         .padding(.vertical, 9)
         .contentShape(Rectangle())
         .background {

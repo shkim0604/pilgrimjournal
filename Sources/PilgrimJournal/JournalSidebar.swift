@@ -135,7 +135,7 @@ struct JournalSidebar: View {
             #endif
             .navigationSplitViewColumnWidth(
                 min: JournalTheme.sidebarWidth.lowerBound,
-                ideal: 240,
+                ideal: 270,
                 max: JournalTheme.sidebarWidth.upperBound
             )
     }

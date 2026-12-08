@@ -78,7 +78,7 @@ struct SidebarReorderableRows<Item, ID: Hashable, Row: View>: View {
 
     /// A cut-off seventh row hints that the area scrolls. At exactly half,
     /// the row's top padding hid most of its text, so show a bit more.
-    private static var visibleRows: CGFloat { 6.6 }
+    private static var visibleRows: CGFloat { 12 }
     private static var coordinateSpaceName: String { "sidebar-reorder-rows" }
     private static var edgeZone: CGFloat { 28 }
 
@@ -105,6 +105,7 @@ struct SidebarReorderableRows<Item, ID: Hashable, Row: View>: View {
                         rowChrome(item)
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .background(
                     GeometryReader { geometry in
                         Color.clear.preference(
