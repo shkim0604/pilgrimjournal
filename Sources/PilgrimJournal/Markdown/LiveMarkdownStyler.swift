@@ -165,6 +165,16 @@ enum LiveMarkdownStyler {
                     .font: hiddenMarkerFont,
                     .foregroundColor: PlatformColor.clear,
                 ], range: hiddenPrefixRange)
+            // Keep the empty heading line's trailing space at the heading's
+            // font size so the caret doesn't shrink to 0.1pt right after `/h1 `
+            // and jump up when the first character is typed.
+            if contentRange.length == 0, hiddenPrefixRange.length > 0 {
+                let trailingSpace = NSRange(
+                    location: NSMaxRange(hiddenPrefixRange) - 1,
+                    length: 1
+                )
+                storage.addAttribute(.font, value: font, range: trailingSpace)
+            }
         }
         applyRegex(MarkdownPatterns.bulletItem, to: storage) { match in
             storage.addAttributes(

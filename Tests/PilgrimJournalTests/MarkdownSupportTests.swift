@@ -203,6 +203,53 @@ final class MarkdownSupportTests: XCTestCase {
         let typingStyle = view.typingAttributes[.paragraphStyle] as? NSParagraphStyle
         XCTAssertGreaterThan(typingStyle?.headIndent ?? 0, 0)
     }
+
+    @MainActor
+    func testAsyncSelectionUpdateAfterNewlineDoesNotRewindCaretBeforeBullet() async {
+        let view = NSTextView()
+        var boundText = "* ㅇㄹㄴㅇ\n"
+        var boundSelection = NSRange(location: ("* ㅇㄹㄴㅇ" as NSString).length, length: 0)
+        view.string = boundText
+        view.setSelectedRange(NSRange(location: (boundText as NSString).length, length: 0))
+
+        let editor = LiveMarkdownTextEditor(
+            text: Binding(get: { boundText }, set: { boundText = $0 }),
+            selection: Binding(get: { boundSelection }, set: { boundSelection = $0 }),
+            autoFocus: false,
+            textScale: 1
+        )
+        let coordinator = editor.makeCoordinator()
+        coordinator.textView = view
+
+        // AppKit fires selection-change right after inserting "\n" (before textDidChange
+        // expands the bullet), then textDidChange inserts "* " and moves the caret past it.
+        coordinator.textViewDidChangeSelection(
+            Notification(name: NSTextView.didChangeSelectionNotification, object: view)
+        )
+        coordinator.textDidChange(Notification(name: NSText.didChangeNotification, object: view))
+
+        let expectedCaret = ("* ㅇㄹㄴㅇ\n* " as NSString).length
+        XCTAssertEqual(view.selectedRange().location, expectedCaret)
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(20))
+
+        XCTAssertEqual(boundSelection.location, expectedCaret)
+        XCTAssertEqual(view.selectedRange().location, expectedCaret)
+    }
+
+    @MainActor
+    func testEmptyHeadingAfterSlashCommandKeepsHeadingLineHeight() throws {
+        let storage = NSTextStorage(string: "# ")
+        LiveMarkdownStyler.apply(to: storage)
+        let trailingFont = try XCTUnwrap(
+            storage.attribute(.font, at: 1, effectiveRange: nil) as? NSFont
+        )
+        let bodySize = try XCTUnwrap(
+            (LiveMarkdownStyler.baseAttributes[.font] as? NSFont)?.pointSize
+        )
+        XCTAssertGreaterThan(trailingFont.pointSize, bodySize)
+    }
     #endif
 
 }

@@ -1317,8 +1317,12 @@ struct LiveMarkdownTextEditor: UIViewRepresentable {
             guard !isUpdating else { return }
             let selection = textView.selectedRange
             if parent.selection != selection {
-                DispatchQueue.main.async { [weak self] in
-                    self?.parent.selection = selection
+                DispatchQueue.main.async { [weak self, weak textView] in
+                    guard let self, let textView, !self.isUpdating else { return }
+                    let current = textView.selectedRange
+                    if self.parent.selection != current {
+                        self.parent.selection = current
+                    }
                 }
             }
             if !MarkdownInputReconciliation.canMutateTextStorage(
