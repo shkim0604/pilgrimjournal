@@ -286,6 +286,9 @@ struct PilgrimJournalApp: App {
                     )
                 }
             }
+            #if os(macOS)
+            .frame(minWidth: 980, minHeight: 720)
+            #endif
             .environmentObject(appLock)
             .environmentObject(authentication)
             .environmentObject(journalSession)
@@ -411,6 +414,7 @@ struct PilgrimJournalApp: App {
             }
         }
         #if os(macOS)
+        .defaultSize(width: 1160, height: 860)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("새 기록") { journalSession.appModel?.beginNewEntry() }

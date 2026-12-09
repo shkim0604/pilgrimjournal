@@ -140,26 +140,26 @@ struct JournalSidebarItemLabel: View {
     let isSelected: Bool
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Image(systemName: systemImage)
-                .font(.system(size: 18, weight: .medium))
+                .font(.system(size: 15, weight: .medium))
                 .foregroundStyle(accent)
-                .frame(width: 22)
+                .frame(width: 18)
                 .accessibilityHidden(true)
             Text(title)
                 .lineLimit(1)
                 .foregroundStyle(JournalTheme.ink)
                 .fontWeight(isSelected ? .semibold : .regular)
-            Spacer(minLength: JournalTheme.Spacing.small)
+            Spacer(minLength: 4)
             if isSelected {
                 Image(systemName: "checkmark")
-                    .font(.system(size: 14, weight: .bold))
+                    .font(.system(size: 12, weight: .bold))
                     .foregroundStyle(JournalTheme.brandPrimary)
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 9)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
         .background {
             RoundedRectangle(
