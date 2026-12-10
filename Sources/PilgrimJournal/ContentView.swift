@@ -216,6 +216,23 @@ struct ContentView: View {
                 applyFocusLayout(animated: false)
             }
         }
+        // AppKit's NSSplitViewController can uncollapse the timeline item when
+        // SwiftUI swaps the detail column's content without changing
+        // `columnVisibility`; reassert the hidden timeline while focused.
+        .onChange(of: model.selectedEntryID) { _, _ in
+            guard isFocusMode else { return }
+            DispatchQueue.main.async {
+                guard isFocusMode else { return }
+                MacNavigationSplitFocus.setTimelineHidden(true)
+            }
+        }
+        .onChange(of: model.isPresentingEditor) { _, _ in
+            guard isFocusMode else { return }
+            DispatchQueue.main.async {
+                guard isFocusMode else { return }
+                MacNavigationSplitFocus.setTimelineHidden(true)
+            }
+        }
         .onReceive(
             NotificationCenter.default.publisher(
                 for: .toggleJournalFocusMode
@@ -302,8 +319,6 @@ struct ContentView: View {
                 MacSearchFocus.clearFocus()
             } else if isFocusMode {
                 setFocusMode(false)
-            } else if model.selectedEntryID != nil || model.isPresentingEditor {
-                model.showSettings()
             }
         }
         #endif

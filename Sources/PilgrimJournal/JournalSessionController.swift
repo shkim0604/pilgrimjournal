@@ -156,6 +156,39 @@ final class JournalSessionController: ObservableObject {
                 return
             }
 
+            if case .iCloud = storageLocation {
+                let localScope = JournalAccountScope(
+                    appleUserHash: desiredScope.appleUserHash,
+                    storageLocation: .localOnly
+                )
+                if !forceRefresh, activeScope == localScope, let existingModel = appModel,
+                    registry.hasPreparedScope(localScope),
+                    !registry.hasCompletedMigration(
+                        from: localScope,
+                        to: desiredScope
+                    )
+                {
+                    let localCount = try existingModel.repository.list(
+                        kind: nil,
+                        includeDeleted: true,
+                        limit: 1_000_000
+                    ).count
+                    if localCount > 0 {
+                        pendingMigration = PendingJournalScopeMigration(
+                            source: localScope,
+                            destination: desiredScope,
+                            entryCount: localCount
+                        )
+                        errorMessage = nil
+                        return
+                    }
+                }
+            }
+
+            // Flush any open editor before replacing the active AppModel so
+            // unsaved keystrokes are written to the outgoing store first.
+            appModel?.flushOpenEditor()
+
             var desiredModel = try makeAppModel(for: desiredScope)
             try migrateLegacyDataIfNeeded(
                 to: desiredModel,
