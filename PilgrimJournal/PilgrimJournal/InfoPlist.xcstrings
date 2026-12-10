@@ -72,6 +72,24 @@
           }
         }
       }
+    },
+    "NSLocationWhenInUseUsageDescription" : {
+      "comment" : "Privacy - Location When In Use Usage Description",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pilgrim Journal uses your current location to record where each entry was written."
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "기록을 작성한 장소를 함께 남기기 위해 현재 위치를 사용합니다."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -35,6 +35,11 @@ struct EntryDetailView: View {
                 .foregroundStyle(JournalTheme.ink)
                 Text(entry.occurredAt.formatted(date: .long, time: .shortened))
                     .foregroundStyle(JournalTheme.inkSecondary)
+                if let location = entry.details.locationName {
+                    Label(location, systemImage: "mappin.and.ellipse")
+                        .font(.callout)
+                        .foregroundStyle(JournalTheme.inkSecondary)
+                }
                 typeDetails
                 MarkdownPreviewView(markdown: ScrapMarker.removingMarkerLines(from: entry.body))
                 AttachmentEditorSection(

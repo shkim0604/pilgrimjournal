@@ -120,6 +120,9 @@ public struct EntryDetails: Codable, Equatable, Sendable {
     /// empty (no topics yet), so the order lives here rather than being derived
     /// from the topics.
     public var prayerCategories: [String]?
+    public var locationName: String?
+    public var locationLatitude: Double?
+    public var locationLongitude: Double?
 
     public init(
         prayerStatus: PrayerStatus? = nil,
@@ -129,7 +132,10 @@ public struct EntryDetails: Codable, Equatable, Sendable {
         bookAuthor: String? = nil,
         mood: String? = nil,
         prayerTopics: [PrayerTopic]? = nil,
-        prayerCategories: [String]? = nil
+        prayerCategories: [String]? = nil,
+        locationName: String? = nil,
+        locationLatitude: Double? = nil,
+        locationLongitude: Double? = nil
     ) {
         self.prayerStatus = prayerStatus
         self.answeredAt = answeredAt
@@ -139,10 +145,23 @@ public struct EntryDetails: Codable, Equatable, Sendable {
         self.mood = mood
         self.prayerTopics = prayerTopics
         self.prayerCategories = prayerCategories
+        self.locationName = locationName
+        self.locationLatitude = locationLatitude
+        self.locationLongitude = locationLongitude
     }
 
     public func validated(for kind: JournalKind) throws -> EntryDetails {
         var copy = self
+        let trimmedLocation = copy.locationName?.trimmingCharacters(in: .whitespacesAndNewlines)
+        let validLocationName = (trimmedLocation?.isEmpty == false) ? trimmedLocation : nil
+        let validCoordinates: (Double, Double)? =
+            if let lat = copy.locationLatitude, let lon = copy.locationLongitude,
+                lat.isFinite, lon.isFinite
+            {
+                (lat, lon)
+            } else {
+                nil
+            }
         switch kind.builtIn {
         case .prayer:
             copy.scriptureReference = nil
@@ -179,6 +198,9 @@ public struct EntryDetails: Codable, Equatable, Sendable {
         case .memo, .unclassified, .scrap, nil:
             copy = EntryDetails()
         }
+        copy.locationName = validLocationName
+        copy.locationLatitude = validCoordinates?.0
+        copy.locationLongitude = validCoordinates?.1
         return copy
     }
 
