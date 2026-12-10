@@ -69,6 +69,9 @@ struct EntryEditorView: View {
     @State private var pendingKind: JournalKind?
     @State private var isConfirmingTypeChange = false
     @State private var isShowingMetadata = false
+    @State private var locationService = EntryLocationService()
+    @State private var didAttemptAutoLocation = false
+    @State private var isFetchingLocation = false
     /// Per editor session on purpose: every open starts in the normal layout,
     /// so tags and kind are never hidden by a mode the user forgot about.
     @State private var isFocusMode = false
@@ -227,6 +230,14 @@ struct EntryEditorView: View {
         .sheet(isPresented: $isShowingMetadata) {
             mobileMetadataSheet
         }
+        .task {
+            guard persistedEntryID == nil, !didAttemptAutoLocation,
+                draft.details.locationName == nil,
+                draft.details.locationLatitude == nil
+            else { return }
+            didAttemptAutoLocation = true
+            await refreshCurrentLocation()
+        }
         .onChange(of: draft) { _, newValue in
             bodyCharacterCount = newValue.body.count
             scheduleAutosave()
@@ -334,6 +345,17 @@ struct EntryEditorView: View {
                 systemImage: "calendar"
             )
         }
+        if let locationName = draft.details.locationName, !locationName.isEmpty {
+            Button {
+                isShowingMetadata = true
+            } label: {
+                MetadataChip {
+                    Label(locationName, systemImage: "mappin.and.ellipse")
+                        .lineLimit(1)
+                }
+            }
+            .buttonStyle(.plain)
+        }
         HStack(spacing: JournalTheme.Spacing.small) {
             Button {
                 draft.isStarred.toggle()
@@ -387,6 +409,34 @@ struct EntryEditorView: View {
                         selection: $draft.occurredAt,
                         displayedComponents: [.date, .hourAndMinute]
                     )
+                }
+                Section("작성 위치") {
+                    TextField(
+                        "장소 이름 (예: 서울 강남구)",
+                        text: Binding(
+                            get: { draft.details.locationName ?? "" },
+                            set: { draft.details.locationName = $0 }
+                        )
+                    )
+                    Button {
+                        Task { await refreshCurrentLocation() }
+                    } label: {
+                        if isFetchingLocation {
+                            ProgressView()
+                        } else {
+                            Label("현재 위치 가져오기", systemImage: "location")
+                        }
+                    }
+                    .disabled(isFetchingLocation)
+                    if draft.details.locationName != nil
+                        || draft.details.locationLatitude != nil
+                    {
+                        Button("위치 지우기", role: .destructive) {
+                            draft.details.locationName = nil
+                            draft.details.locationLatitude = nil
+                            draft.details.locationLongitude = nil
+                        }
+                    }
                 }
                 Section("표시") {
                     Toggle("즐겨찾기", isOn: $draft.isStarred)
@@ -798,6 +848,15 @@ struct EntryEditorView: View {
             name: .applyMarkdownKeyboardCommand,
             object: command.rawValue
         )
+    }
+
+    private func refreshCurrentLocation() async {
+        isFetchingLocation = true
+        defer { isFetchingLocation = false }
+        guard let captured = await locationService.captureCurrentLocation() else { return }
+        draft.details.locationName = captured.name
+        draft.details.locationLatitude = captured.latitude
+        draft.details.locationLongitude = captured.longitude
     }
 
     private func applyPendingKind() {

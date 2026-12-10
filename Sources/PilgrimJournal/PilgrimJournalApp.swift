@@ -286,6 +286,9 @@ struct PilgrimJournalApp: App {
                     )
                 }
             }
+            #if os(macOS)
+            .frame(minWidth: 980, minHeight: 720)
+            #endif
             .environmentObject(appLock)
             .environmentObject(authentication)
             .environmentObject(journalSession)
@@ -339,9 +342,13 @@ struct PilgrimJournalApp: App {
                         journalSession.deactivate()
                         return
                     }
+                    // `.CKAccountChanged` also fires when the iCloud account
+                    // itself has not changed (network switches, token refresh,
+                    // cloudd restarts). Passing `forceRefresh: false` keeps the
+                    // live `AppModel`, open editor, and focus mode intact unless
+                    // the account scope actually changed.
                     await journalSession.activate(
-                        appleUserIdentifier: identifier,
-                        forceRefresh: true
+                        appleUserIdentifier: identifier
                     )
                     await journalSession.appModel?.refreshCloudAccountState()
                 }
@@ -412,6 +419,7 @@ struct PilgrimJournalApp: App {
             }
         }
         #if os(macOS)
+        .defaultSize(width: 1160, height: 860)
         .commands {
             CommandGroup(replacing: .newItem) {
                 Button("새 기록") { journalSession.appModel?.beginNewEntry() }

@@ -70,6 +70,30 @@ final class JournalDomainTests: XCTestCase {
         XCTAssertNil(validated.mood)
     }
 
+    func testLocationSurvivesValidationAcrossAllKindsAndTrimsWhitespace() throws {
+        let details = EntryDetails(
+            mood: "평안",
+            locationName: "  서울 강남구  ",
+            locationLatitude: 37.5172,
+            locationLongitude: 127.0473
+        )
+        let memoValidated = try details.validated(for: .memo)
+        XCTAssertEqual(memoValidated.locationName, "서울 강남구")
+        XCTAssertEqual(memoValidated.locationLatitude, 37.5172)
+        XCTAssertEqual(memoValidated.locationLongitude, 127.0473)
+        XCTAssertNil(memoValidated.mood)
+
+        let emptyLocation = EntryDetails(
+            locationName: "   ",
+            locationLatitude: .nan,
+            locationLongitude: 127.0
+        )
+        let customValidated = try emptyLocation.validated(for: JournalKind(id: "custom-A"))
+        XCTAssertNil(customValidated.locationName)
+        XCTAssertNil(customValidated.locationLatitude)
+        XCTAssertNil(customValidated.locationLongitude)
+    }
+
     func testStableDayOneIdentifierIsDeterministic() {
         let first = StableIdentifier.fromDayOne(sourceUUID: "not-a-uuid")
         let second = StableIdentifier.fromDayOne(sourceUUID: "not-a-uuid")

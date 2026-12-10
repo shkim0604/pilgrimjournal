@@ -78,7 +78,7 @@ struct SidebarReorderableRows<Item, ID: Hashable, Row: View>: View {
 
     /// A cut-off seventh row hints that the area scrolls. At exactly half,
     /// the row's top padding hid most of its text, so show a bit more.
-    private static var visibleRows: CGFloat { 6.6 }
+    private static var visibleRows: CGFloat { 12 }
     private static var coordinateSpaceName: String { "sidebar-reorder-rows" }
     private static var edgeZone: CGFloat { 28 }
 
@@ -96,27 +96,18 @@ struct SidebarReorderableRows<Item, ID: Hashable, Row: View>: View {
         let fullHeight = contentHeight ?? estimated
         let isScrollable = fullHeight > maxHeight + 0.5
         ScrollViewReader { proxy in
-            ScrollView(.vertical) {
-                VStack(spacing: 0) {
-                    ForEach(displayedItems, id: id) { item in
-                        movableRow(item, proxy: proxy)
+            Group {
+                if isScrollable {
+                    ScrollView(.vertical) {
+                        rowsStack(proxy: proxy)
                     }
-                    ForEach(trailingItems, id: id) { item in
-                        rowChrome(item)
-                    }
+                    .frame(height: min(fullHeight, maxHeight))
+                    .scrollDisabled(draggingID != nil)
+                    .scrollIndicators(.visible)
+                } else {
+                    rowsStack(proxy: proxy)
                 }
-                .background(
-                    GeometryReader { geometry in
-                        Color.clear.preference(
-                            key: SidebarRowsHeightKey.self,
-                            value: geometry.size.height
-                        )
-                    }
-                )
             }
-            .frame(height: min(fullHeight, maxHeight))
-            .scrollDisabled(!isScrollable || draggingID != nil)
-            .scrollIndicators(isScrollable ? .visible : .hidden)
             .coordinateSpace(name: Self.coordinateSpaceName)
             .onPreferenceChange(SidebarRowsHeightKey.self) { contentHeight = $0 }
             .onPreferenceChange(SidebarRowFramesKey<ID>.self) { rowFrames = $0 }
@@ -131,6 +122,27 @@ struct SidebarReorderableRows<Item, ID: Hashable, Row: View>: View {
         .listRowInsets(EdgeInsets())
         .listRowBackground(Color.clear)
         .listRowSeparator(.hidden)
+    }
+
+    private func rowsStack(proxy: ScrollViewProxy) -> some View {
+        VStack(spacing: 0) {
+            ForEach(displayedItems, id: id) { item in
+                movableRow(item, proxy: proxy)
+            }
+            ForEach(trailingItems, id: id) { item in
+                rowChrome(item)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(
+            GeometryReader { geometry in
+                Color.clear.preference(
+                    key: SidebarRowsHeightKey.self,
+                    value: geometry.size.height
+                )
+            }
+        )
     }
 
     private var displayedItems: [Item] {

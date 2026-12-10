@@ -614,6 +614,79 @@ final class JournalSessionControllerTests: XCTestCase {
         XCTAssertFalse(reopened)
         XCTAssertTrue(controller.appModel === model)
     }
+
+    // Spurious `.CKAccountChanged` notifications arrive while typing without
+    // changing the iCloud account; reactivating with the default
+    // `forceRefresh: false` must keep the live AppModel (and its open editor)
+    // intact, while still switching when the account actually changes.
+    func testReactivatingSameICloudScopePreservesOpenEditorAndSelection() async throws {
+        let parent = FileManager.default.temporaryDirectory.appending(
+            path: "journal-same-scope-\(UUID().uuidString)",
+            directoryHint: .isDirectory
+        )
+        let root = parent.appending(path: "PilgrimJournal", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        var location = JournalStorageLocation.iCloud(accountHash: "icloud-account-a")
+        let controller = JournalSessionController(
+            rootURL: root,
+            cloudKitContainerIdentifier: nil,
+            storageLocationProvider: { location },
+            requiresVerifiedCloudIdentity: false
+        )
+
+        await controller.activate(appleUserIdentifier: "apple-user")
+        let model = try XCTUnwrap(controller.appModel)
+        model.beginNewEntry()
+        let sessionID = model.editorSessionID
+
+        await controller.activate(appleUserIdentifier: "apple-user")
+
+        XCTAssertTrue(controller.appModel === model)
+        XCTAssertTrue(model.isPresentingEditor)
+        XCTAssertEqual(model.editorSessionID, sessionID)
+
+        location = .iCloud(accountHash: "icloud-account-b")
+        await controller.activate(appleUserIdentifier: "apple-user")
+
+        XCTAssertFalse(controller.appModel === model)
+        XCTAssertEqual(
+            controller.activeScope?.storageLocation,
+            .iCloud(accountHash: "icloud-account-b")
+        )
+    }
+
+    func testReactivatingWhileLocalMigrationIsPendingPreservesOpenLocalModel() async throws {
+        let parent = FileManager.default.temporaryDirectory.appending(
+            path: "journal-pending-local-\(UUID().uuidString)",
+            directoryHint: .isDirectory
+        )
+        let root = parent.appending(path: "PilgrimJournal", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: parent) }
+        var location = JournalStorageLocation.localOnly
+        let controller = JournalSessionController(
+            rootURL: root,
+            cloudKitContainerIdentifier: nil,
+            storageLocationProvider: { location },
+            requiresVerifiedCloudIdentity: false
+        )
+
+        await controller.activate(appleUserIdentifier: "apple-user")
+        let localModel = try XCTUnwrap(controller.appModel)
+        let saved = try localModel.repository.save(
+            JournalEntryDraft(kind: .diary, title: "작성 중"),
+            deviceID: "Mac",
+            at: Date(timeIntervalSince1970: 10)
+        )
+        localModel.refresh()
+        localModel.selectEntry(saved.id)
+
+        location = .iCloud(accountHash: "icloud-account-a")
+        await controller.activate(appleUserIdentifier: "apple-user")
+
+        XCTAssertTrue(controller.appModel === localModel)
+        XCTAssertEqual(localModel.selectedEntryID, saved.id)
+        XCTAssertEqual(controller.pendingMigration?.entryCount, 1)
+    }
 }
 
 @MainActor

@@ -173,6 +173,13 @@
 
 ## 완료
 
+- **macOS 집중 모드 멈춤 수정·에디터/디자인 점검 반영** (2026-12-07, 커밋 `51b5805`, `5658fef`)
+  - macOS 집중 모드 전환 시 `MarkdownNSTextView.setFrameSize(_:)` ↔ `NSTextContainer.setSize:` 무한 재귀로 앱이 멈추던 문제를 `isSettingFrameSize` 재진입 가드와 `0.5pt` 임계치 검사로 해결(`MarkdownSupportTests.testSetFrameSizeGuardsReentrancyWithNonIntegralWidthAndTextContainerTracking`).
+  - `MacNavigationSplitFocus.setTimelineHidden(_:)`가 `NSSplitViewController.splitViewItems[1].isCollapsed`를 우선 사용하도록 정리하고, 집중 모드 종료 버튼을 `"집중 모드 종료"` 캡슐 필로 변경(`FocusModeLayoutPolicyTests.testMacFocusModeToggleOnBibleStudyEntryDoesNotCrash`).
+  - `/` 슬래시 명령으로 `h1`/`h2`/`h3` 삽입 직후 커서가 본문 크기로 작아지던 문제를 `LiveMarkdownStyler.typingAttributes(in:at:)` 적용으로 수정(`testTypingAttributesAtEmptyHeadingSlashCommandUseHeadingFont`).
+  - macOS·iOS `textViewDidChangeSelection`의 `parent.selection` 갱신을 `DispatchQueue.main.async`로 분리해 뷰 업데이트 중 상태 변경 경고 제거(iOS 17 시뮬레이터 `MarkdownSupportTests` 73개·`LiveMarkdownTextEditorIOSTests` 2개, macOS `MarkdownSupportTests` 89개 통과).
+  - `SettingsView` 주요 안내 문구 타이포 위계를 `.footnote`로 올리고, `site/`(`index.html`, `group-terms.html`) 및 `web/admin/public/app.css`를 앱의 Quiet Morning 팔레트(`#2f5d50`/`#7ebaa5`)로 통일(`impeccable detect` 0건).
+
 - **비공개 그룹 — 피드 상태 배너 및 프로필 사진 압축 통합** (2026-12-02, 브랜치 `fix/groups-polish-phase2`) — `GroupFeedView` 상단에 투표 중·삭제 예정 배너(`GroupStatusBanner`, 투표 시트 바로 열기 포함)를 표시하고, `GroupProfilePhotoPreparer`가 중복 ImageIO 사다리 대신 `ImageCompressor.compressProfilePhoto`를 호출하도록 통합했다.
 
 - **기도 응답 시각적 강조, iPhone 디자인 리뷰 반영, 유형 색·아이콘 확장, 사이드바 순서·노트북 이름 변경** (2026-12-02, 브랜치 `feat/sidebar-iphone-polish`, 기존 `feat/prayer-topics` 잔여 7커밋 이식)

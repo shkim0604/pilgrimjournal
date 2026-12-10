@@ -114,11 +114,19 @@ struct ContentView: View {
                     Button {
                         setFocusMode(false)
                     } label: {
-                        Image(systemName: "arrow.down.right.and.arrow.up.left")
-                            .font(.callout.weight(.semibold))
-                            .foregroundStyle(JournalTheme.inkSecondary)
-                            .frame(width: 30, height: 30)
-                            .background(.ultraThinMaterial, in: Circle())
+                        Label(
+                            "집중 모드 종료",
+                            systemImage: "arrow.down.right.and.arrow.up.left"
+                        )
+                        .font(.callout.weight(.medium))
+                        .foregroundStyle(JournalTheme.inkSecondary)
+                        .padding(.horizontal, JournalTheme.Spacing.medium)
+                        .padding(.vertical, 6)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .overlay(
+                            Capsule()
+                                .strokeBorder(JournalTheme.separator, lineWidth: 1)
+                        )
                     }
                     .buttonStyle(.plain)
                     .help("집중 모드 종료 (⌘⇧F)")
@@ -208,6 +216,23 @@ struct ContentView: View {
                 applyFocusLayout(animated: false)
             }
         }
+        // AppKit's NSSplitViewController can uncollapse the timeline item when
+        // SwiftUI swaps the detail column's content without changing
+        // `columnVisibility`; reassert the hidden timeline while focused.
+        .onChange(of: model.selectedEntryID) { _, _ in
+            guard isFocusMode else { return }
+            DispatchQueue.main.async {
+                guard isFocusMode else { return }
+                MacNavigationSplitFocus.setTimelineHidden(true)
+            }
+        }
+        .onChange(of: model.isPresentingEditor) { _, _ in
+            guard isFocusMode else { return }
+            DispatchQueue.main.async {
+                guard isFocusMode else { return }
+                MacNavigationSplitFocus.setTimelineHidden(true)
+            }
+        }
         .onReceive(
             NotificationCenter.default.publisher(
                 for: .toggleJournalFocusMode
@@ -294,8 +319,6 @@ struct ContentView: View {
                 MacSearchFocus.clearFocus()
             } else if isFocusMode {
                 setFocusMode(false)
-            } else if model.selectedEntryID != nil || model.isPresentingEditor {
-                model.showSettings()
             }
         }
         #endif

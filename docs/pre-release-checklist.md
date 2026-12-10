@@ -173,8 +173,9 @@
         칸에서 Return이 편집기를 닫는지 — 하드웨어 키보드에서는 닫았다(첫 입력 항목). 키보드를 내린
         채 집중 모드에서 오른쪽 위 버튼으로 나오는지. 본문을 아래로 쓸어내려 키보드가 닫히는지
         ("키보드 닫기" 버튼은 📷에 자리를 내줬다).
-      - **Mac 1분:** 체크박스 클릭과 ⌘Z(체크리스트 토글). 집중 모드에서 ⌘N 5번 — 크래시가 없어야
-        한다(build 20의 집중 모드 → 새 노트 크래시, `MacNavigationSplitFocus`의 `keyWindow` 가드).
+      - **Mac 1분:** 체크박스 클릭과 ⌘Z(체크리스트 토글). 성경공부 등 기록에서 집중 모드 진입·해제
+        및 집중 모드에서 ⌘N 5번 — 멈춤이나 크래시가 없어야 한다(`MacNavigationSplitFocus`의
+        `NSSplitViewController` 열 접기/`keyWindow` 가드 및 `MarkdownNSTextView.setFrameSize` 재진입 가드).
       - **지금 동기화 콘솔 (2분):** 버튼으로 다른 기기 기록이 들어오는 것은 사용자가 실사용으로
         확인했다. Xcode에서 Mac Debug로 실행해 버튼을 2~3번 누르고, 콘솔에 CoreData+CloudKit
         "second handler"·중복 container 경고가 없는지, "다른 작업이 기록을 사용하고 있어…" 오류가

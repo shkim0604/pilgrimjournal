@@ -147,6 +147,109 @@ final class MarkdownSupportTests: XCTestCase {
         host.setFrameSize(NSSize(width: 500, height: 400))
         assertWrapsAtVisibleWidth("shrinking while zoomed out")
     }
+
+    @MainActor
+    func testSetFrameSizeGuardsReentrancyWithNonIntegralWidthAndTextContainerTracking() {
+        let (scrollView, textView) = LiveMarkdownTextEditor.makeEditorViews(textScale: 1.15)
+        textView.string = String(repeating: "로마서 8장 말씀 묵상과 긴 본문 줄바꿈 테스트. ", count: 60)
+        let host = NSView(frame: NSRect(x: 0, y: 0, width: 557.3, height: 320))
+        scrollView.translatesAutoresizingMaskIntoConstraints = false
+        host.addSubview(scrollView)
+        NSLayoutConstraint.activate([
+            scrollView.leadingAnchor.constraint(equalTo: host.leadingAnchor),
+            scrollView.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+            scrollView.topAnchor.constraint(equalTo: host.topAnchor),
+            scrollView.bottomAnchor.constraint(equalTo: host.bottomAnchor),
+        ])
+        host.layoutSubtreeIfNeeded()
+
+        // Simulate AppKit's NSTextContainer -> NSTextView.setFrameSize re-entrancy
+        // across fractional widths and scroller-boundary heights.
+        textView.setFrameSize(NSSize(width: 800.7, height: 500.2))
+        XCTAssertEqual(
+            textView.frame.width,
+            scrollView.contentView.bounds.width,
+            accuracy: 1
+        )
+    }
+
+    @MainActor
+    func testBulletReturnContinuesAndKeepsBulletStylingAndTypingParagraphStyle() throws {
+        let view = NSTextView()
+        view.string = "- 안녕\n"
+        view.setSelectedRange(NSRange(location: view.string.utf16.count, length: 0))
+        let editor = LiveMarkdownTextEditor(
+            text: .constant(view.string),
+            selection: .constant(view.selectedRange()),
+            autoFocus: false,
+            textScale: 1
+        )
+        let coordinator = editor.makeCoordinator()
+        coordinator.textView = view
+        coordinator.textDidChange(Notification(name: NSText.didChangeNotification, object: view))
+
+        XCTAssertEqual(view.string, "- 안녕\n- ")
+        XCTAssertEqual(view.selectedRange().location, ("- 안녕\n- " as NSString).length)
+
+        let firstMarkerColor =
+            view.textStorage?.attribute(.foregroundColor, at: 0, effectiveRange: nil) as? NSColor
+        let secondMarkerLocation = ("- 안녕\n" as NSString).length
+        let secondMarkerColor =
+            view.textStorage?.attribute(
+                .foregroundColor, at: secondMarkerLocation, effectiveRange: nil) as? NSColor
+        XCTAssertEqual(firstMarkerColor, NSColor.clear)
+        XCTAssertEqual(secondMarkerColor, NSColor.clear)
+
+        let typingStyle = view.typingAttributes[.paragraphStyle] as? NSParagraphStyle
+        XCTAssertGreaterThan(typingStyle?.headIndent ?? 0, 0)
+    }
+
+    @MainActor
+    func testAsyncSelectionUpdateAfterNewlineDoesNotRewindCaretBeforeBullet() async {
+        let view = NSTextView()
+        var boundText = "* ㅇㄹㄴㅇ\n"
+        var boundSelection = NSRange(location: ("* ㅇㄹㄴㅇ" as NSString).length, length: 0)
+        view.string = boundText
+        view.setSelectedRange(NSRange(location: (boundText as NSString).length, length: 0))
+
+        let editor = LiveMarkdownTextEditor(
+            text: Binding(get: { boundText }, set: { boundText = $0 }),
+            selection: Binding(get: { boundSelection }, set: { boundSelection = $0 }),
+            autoFocus: false,
+            textScale: 1
+        )
+        let coordinator = editor.makeCoordinator()
+        coordinator.textView = view
+
+        // AppKit fires selection-change right after inserting "\n" (before textDidChange
+        // expands the bullet), then textDidChange inserts "* " and moves the caret past it.
+        coordinator.textViewDidChangeSelection(
+            Notification(name: NSTextView.didChangeSelectionNotification, object: view)
+        )
+        coordinator.textDidChange(Notification(name: NSText.didChangeNotification, object: view))
+
+        let expectedCaret = ("* ㅇㄹㄴㅇ\n* " as NSString).length
+        XCTAssertEqual(view.selectedRange().location, expectedCaret)
+
+        await Task.yield()
+        try? await Task.sleep(for: .milliseconds(20))
+
+        XCTAssertEqual(boundSelection.location, expectedCaret)
+        XCTAssertEqual(view.selectedRange().location, expectedCaret)
+    }
+
+    @MainActor
+    func testEmptyHeadingAfterSlashCommandKeepsHeadingLineHeight() throws {
+        let storage = NSTextStorage(string: "# ")
+        LiveMarkdownStyler.apply(to: storage)
+        let trailingFont = try XCTUnwrap(
+            storage.attribute(.font, at: 1, effectiveRange: nil) as? NSFont
+        )
+        let bodySize = try XCTUnwrap(
+            (LiveMarkdownStyler.baseAttributes[.font] as? NSFont)?.pointSize
+        )
+        XCTAssertGreaterThan(trailingFont.pointSize, bodySize)
+    }
     #endif
 
 }

@@ -86,6 +86,11 @@ struct EntryRow: View {
                         metaSeparator(hidden: isAccessibilitySize)
                         Label(NotebookDisplayName.displayName(notebook), systemImage: "book.closed")
                     }
+                    if let location = entry.details.locationName {
+                        metaSeparator(hidden: isAccessibilitySize)
+                        Label(location, systemImage: "mappin.and.ellipse")
+                            .lineLimit(1)
+                    }
                 }
                 .font(.caption)
                 .foregroundStyle(JournalTheme.inkSecondary)

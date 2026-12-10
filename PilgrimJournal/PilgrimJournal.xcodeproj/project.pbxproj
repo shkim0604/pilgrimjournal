@@ -297,7 +297,7 @@
 				CODE_SIGN_ENTITLEMENTS = PilgrimJournal/PilgrimJournal.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "PilgrimJournal/PilgrimJournal-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 32;
+				CURRENT_PROJECT_VERSION = 37;
 				DEVELOPMENT_TEAM = 7JZU3246YR;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -312,6 +312,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				"INFOPLIST_KEY_LSApplicationCategoryType[sdk=macosx*]" = "public.app-category.lifestyle";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "개인 일기 기록의 앱 잠금을 해제하기 위해 Face ID를 사용합니다.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "기록을 작성한 장소를 함께 남기기 위해 현재 위치를 사용합니다.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
@@ -354,7 +355,7 @@
 				CODE_SIGN_ENTITLEMENTS = PilgrimJournal/PilgrimJournal.entitlements;
 				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = "PilgrimJournal/PilgrimJournal-macOS.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 32;
+				CURRENT_PROJECT_VERSION = 37;
 				DEVELOPMENT_TEAM = 7JZU3246YR;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
@@ -369,6 +370,7 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				"INFOPLIST_KEY_LSApplicationCategoryType[sdk=macosx*]" = "public.app-category.lifestyle";
 				INFOPLIST_KEY_NSFaceIDUsageDescription = "개인 일기 기록의 앱 잠금을 해제하기 위해 Face ID를 사용합니다.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "기록을 작성한 장소를 함께 남기기 위해 현재 위치를 사용합니다.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;

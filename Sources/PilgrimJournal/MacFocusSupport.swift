@@ -21,23 +21,34 @@ enum MacNavigationSplitFocus {
     /// torn-down hierarchy is exactly the kind of thing that produces a
     /// hard-to-reproduce AppKit crash.
     static func setTimelineHidden(_ hidden: Bool) {
-        guard let keyWindow = NSApp.keyWindow,
-            let contentView = keyWindow.contentView
-        else { return }
+        guard let keyWindow = NSApp.keyWindow else { return }
+        setTimelineHidden(hidden, in: keyWindow)
+    }
+
+    static func setTimelineHidden(_ hidden: Bool, in window: NSWindow) {
+        guard let contentView = window.contentView else { return }
         splitViews(below: contentView)
             .filter {
-                $0.window === keyWindow
+                $0.window === window
                     && $0.isVertical
                     && $0.arrangedSubviews.count == 3
             }
             .forEach { splitView in
+                if let controller = splitView.delegate as? NSSplitViewController,
+                    controller.splitViewItems.count == 3
+                {
+                    let timelineItem = controller.splitViewItems[1]
+                    if timelineItem.isCollapsed != hidden {
+                        timelineItem.isCollapsed = hidden
+                    }
+                    return
+                }
                 let timeline = splitView.arrangedSubviews[1]
-                guard timeline.window === keyWindow,
+                guard timeline.window === window,
                     timeline.isHidden != hidden
                 else { return }
                 timeline.isHidden = hidden
                 splitView.needsLayout = true
-                splitView.layoutSubtreeIfNeeded()
             }
     }
 

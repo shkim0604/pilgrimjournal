@@ -165,6 +165,16 @@ enum LiveMarkdownStyler {
                     .font: hiddenMarkerFont,
                     .foregroundColor: PlatformColor.clear,
                 ], range: hiddenPrefixRange)
+            // Keep the empty heading line's trailing space at the heading's
+            // font size so the caret doesn't shrink to 0.1pt right after `/h1 `
+            // and jump up when the first character is typed.
+            if contentRange.length == 0, hiddenPrefixRange.length > 0 {
+                let trailingSpace = NSRange(
+                    location: NSMaxRange(hiddenPrefixRange) - 1,
+                    length: 1
+                )
+                storage.addAttribute(.font, value: font, range: trailingSpace)
+            }
         }
         applyRegex(MarkdownPatterns.bulletItem, to: storage) { match in
             storage.addAttributes(
@@ -742,18 +752,41 @@ enum LiveMarkdownStyler {
     /// triggered a restyle — the heading only snapped to its real size once
     /// Return was pressed. Typing attributes carry the block's own size
     /// instead, so it looks like a heading from the first character.
+    private static let bulletLinePrefixRegex = try! NSRegularExpression(
+        pattern: #"^([ \t]*)[-*] "#
+    )
+
     static func typingAttributes(
         forLinePrefix linePrefix: String
     ) -> [NSAttributedString.Key: Any] {
         var attributes = baseAttributes
         let range = NSRange(location: 0, length: (linePrefix as NSString).length)
-        guard
-            let match = headingPrefixRegex.firstMatch(
-                in: linePrefix, range: range
+        if let match = headingPrefixRegex.firstMatch(
+            in: linePrefix, range: range
+        ) {
+            attributes[.font] = headingFont(level: match.range(at: 1).length)
+            return attributes
+        }
+        if let match = bulletLinePrefixRegex.firstMatch(
+            in: linePrefix, range: range
+        ) {
+            let level = indentationLevel(of: match.range(at: 1), in: linePrefix)
+            attributes[.paragraphStyle] = bulletParagraphStyle(
+                indentationLevel: level
             )
-        else { return attributes }
-        attributes[.font] = headingFont(level: match.range(at: 1).length)
+        }
         return attributes
+    }
+
+    static func typingAttributes(
+        in text: String,
+        at caretUTF16Offset: Int
+    ) -> [NSAttributedString.Key: Any] {
+        typingAttributes(
+            forLinePrefix: MarkdownInputReconciliation.lineText(
+                in: text, upTo: caretUTF16Offset
+            )
+        )
     }
 
     /// Shared with the resize-drag and window-resize recompute paths in the

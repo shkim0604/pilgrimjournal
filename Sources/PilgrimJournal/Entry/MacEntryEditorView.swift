@@ -49,6 +49,10 @@ struct InlineEntryEditorView: View {
     // keystroke). Computed once per actual body change instead, in the
     // `onChange(of: draft)` handler below.
     @State private var bodyCharacterCount: Int
+    @State private var locationService = EntryLocationService()
+    @State private var didAttemptAutoLocation = false
+    @State private var isFetchingLocation = false
+    @State private var isPresentingLocationPopover = false
     private let entry: JournalEntryRecord?
     private let isFocusMode: Bool
 
@@ -158,6 +162,14 @@ struct InlineEntryEditorView: View {
             autosaveTask?.cancel()
             performAutosave()
         }
+        .task {
+            guard entry == nil, !didAttemptAutoLocation,
+                draft.details.locationName == nil,
+                draft.details.locationLatitude == nil
+            else { return }
+            didAttemptAutoLocation = true
+            await refreshCurrentLocation()
+        }
         // A kind deletion or reconcile moved this entry (new kind, carried-over
         // details in the body). AppModel flushed this editor first, so nothing
         // unsaved is lost; without the reload the next keystroke would save the
@@ -218,6 +230,7 @@ struct InlineEntryEditorView: View {
                 .labelsHidden()
                 .fixedSize()
             }
+            locationChip
             Spacer(minLength: JournalTheme.Spacing.small)
             editorActions
             saveStatusButton
@@ -231,6 +244,14 @@ struct InlineEntryEditorView: View {
             Spacer(minLength: JournalTheme.Spacing.small)
             Menu {
                 DatePicker("기록 시각", selection: $draft.occurredAt)
+                Button {
+                    isPresentingLocationPopover = true
+                } label: {
+                    Label(
+                        draft.details.locationName ?? String(localized: "위치 추가"),
+                        systemImage: "mappin.and.ellipse"
+                    )
+                }
                 Toggle("즐겨찾기", isOn: $draft.isStarred)
                 Toggle("고정", isOn: $draft.isPinned)
                 if entry != nil {
@@ -248,6 +269,74 @@ struct InlineEntryEditorView: View {
             .menuStyle(.borderlessButton)
             saveStatusButton
         }
+    }
+
+    private var locationChip: some View {
+        Button {
+            isPresentingLocationPopover = true
+        } label: {
+            MetadataChip {
+                HStack(spacing: 4) {
+                    Image(systemName: "mappin.and.ellipse")
+                    Text(draft.details.locationName ?? String(localized: "위치"))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(
+                    draft.details.locationName == nil
+                        ? JournalTheme.inkSecondary : JournalTheme.ink
+                )
+            }
+        }
+        .buttonStyle(.plain)
+        .popover(isPresented: $isPresentingLocationPopover) {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("작성 위치")
+                    .font(.headline)
+                TextField(
+                    "장소 이름 (예: 서울 강남구)",
+                    text: Binding(
+                        get: { draft.details.locationName ?? "" },
+                        set: { draft.details.locationName = $0 }
+                    )
+                )
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 240)
+                HStack {
+                    Button {
+                        Task { await refreshCurrentLocation() }
+                    } label: {
+                        if isFetchingLocation {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Label("현재 위치", systemImage: "location")
+                        }
+                    }
+                    .disabled(isFetchingLocation)
+                    Spacer()
+                    if draft.details.locationName != nil
+                        || draft.details.locationLatitude != nil
+                    {
+                        Button("지우기", role: .destructive) {
+                            draft.details.locationName = nil
+                            draft.details.locationLatitude = nil
+                            draft.details.locationLongitude = nil
+                            isPresentingLocationPopover = false
+                        }
+                    }
+                }
+            }
+            .padding(14)
+        }
+    }
+
+    private func refreshCurrentLocation() async {
+        isFetchingLocation = true
+        defer { isFetchingLocation = false }
+        guard let captured = await locationService.captureCurrentLocation() else { return }
+        draft.details.locationName = captured.name
+        draft.details.locationLatitude = captured.latitude
+        draft.details.locationLongitude = captured.longitude
     }
 
     private var kindPicker: some View {
